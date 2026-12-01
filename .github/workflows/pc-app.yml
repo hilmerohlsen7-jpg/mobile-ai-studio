@@ -23,8 +23,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p pc-app/llama-x64
-          url=$(gh api repos/ggml-org/llama.cpp/releases/latest --jq '.assets[].browser_download_url' | grep -E 'bin-win-cpu-x64\.zip$' | head -1 || true)
-          if [ -z "$url" ]; then url=$(gh api repos/ggml-org/llama.cpp/releases/latest --jq '.assets[].browser_download_url' | grep -E 'bin-win-avx2-x64\.zip$' | head -1 || true); fi
+          curl -s -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/ggml-org/llama.cpp/releases/latest -o rel.json || true
+          head -c 300 rel.json || true
+          url=$(node -e "const r=JSON.parse(require('fs').readFileSync('rel.json','utf8'));const n=(r.assets||[]).map(a=>a.browser_download_url);console.error(n.join('\n'));const pick=n.find(u=>/bin-win-cpu-x64\.zip\$/.test(u))||n.find(u=>/bin-win-avx2-x64\.zip\$/.test(u))||n.find(u=>/win-(?!.*(cuda|vulkan|hip|sycl|opencl|arm64|cudart))[a-z0-9-]*x64\.zip\$/.test(u))||'';console.log(pick)" || true)
           echo "engine: $url"
           if [ -n "$url" ]; then
             curl -L --fail -o llama.zip "$url"
