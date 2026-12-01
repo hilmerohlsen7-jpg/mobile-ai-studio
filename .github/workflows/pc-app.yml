@@ -40,8 +40,8 @@ jobs:
         run: |
           npm install
           node scripts/prep.js
-          npx electron-builder --config electron-builder.x64.json --win --x64
-          npx electron-builder --config electron-builder.ia32.json --win --ia32
+          npx electron-builder --config electron-builder.x64.json --win --x64 --publish never
+          npx electron-builder --config electron-builder.ia32.json --win --ia32 --publish never
           ls dist-x64 dist-ia32
       - name: Publish on the Releases page
         shell: bash
