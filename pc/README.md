@@ -17,3 +17,7 @@ Windows may warn that the program is from an unknown publisher (it is not code-s
 2. Phone: File Manager > FTP > add a server with the address, port, user `phone` and the password shown.
 3. Phone: add a sync task (File Manager > Sync) from the phone folder to that server with the mode "Move". Run it; the files are copied to the PC and the originals go to the phone's Trash (empty the Trash to really free the space).
 4. When the phone is on your home Wi-Fi and the program is running, open the FTP server in File Manager to browse and open the files.
+
+## Which Windows does it run on?
+
+PhoneTransfer.exe is built as a 32-bit program with an older Python (3.8), so one file runs on Windows 7, 8, 10 and 11, both 32-bit and 64-bit. Nothing else needs to be installed. (On a Windows 7 PC that has never been updated, Windows may still ask for the free "Update for Universal C Runtime", KB2999226.)
