@@ -1,0 +1,16 @@
+{
+  "name": "mobile-ai-studio-pc",
+  "version": "0.1.0",
+  "description": "Mobile AI Studio for Windows",
+  "main": "main.js",
+  "author": "Mobile AI Studio",
+  "license": "UNLICENSED",
+  "scripts": {
+    "prep": "node scripts/prep.js",
+    "start": "node scripts/prep.js && electron ."
+  },
+  "devDependencies": {
+    "electron": "22.3.27",
+    "electron-builder": "24.13.3"
+  }
+}

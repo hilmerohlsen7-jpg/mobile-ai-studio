@@ -1,0 +1,52 @@
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+    paths: ['pc-app/**', 'app/src/main/assets/index.html', 'app/src/main/java/com/mobileaistudio/app/Models.kt', '.github/workflows/pc-app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      - name: Get the llama.cpp engine for 64-bit Windows
+        shell: bash
+        run: |
+          mkdir -p pc-app/llama-x64
+          url=$(gh api repos/ggml-org/llama.cpp/releases/latest --jq '.assets[].browser_download_url' | grep -E 'bin-win-cpu-x64\.zip$' | head -1 || true)
+          if [ -z "$url" ]; then url=$(gh api repos/ggml-org/llama.cpp/releases/latest --jq '.assets[].browser_download_url' | grep -E 'bin-win-avx2-x64\.zip$' | head -1 || true); fi
+          echo "engine: $url"
+          if [ -n "$url" ]; then
+            curl -L --fail -o llama.zip "$url"
+            unzip -o -q llama.zip -d pc-app/llama-x64
+            find pc-app/llama-x64 -name 'llama-server.exe'
+          else
+            echo "::warning::No llama.cpp Windows build found - the app will only have online AI."
+            echo "none" > pc-app/llama-x64/README.txt
+          fi
+      - name: Build
+        shell: bash
+        working-directory: pc-app
+        run: |
+          npm install
+          node scripts/prep.js
+          npx electron-builder --config electron-builder.x64.json --win --x64
+          npx electron-builder --config electron-builder.ia32.json --win --ia32
+          ls dist-x64 dist-ia32
+      - name: Publish on the Releases page
+        shell: bash
+        run: |
+          gh release delete pc-app --yes --cleanup-tag || true
+          gh release create pc-app pc-app/dist-x64/MobileAIStudio-PC-x64.exe pc-app/dist-ia32/MobileAIStudio-PC-ia32.exe \
+            --title "Mobile AI Studio for Windows" \
+            --notes "Download MobileAIStudio-PC-x64.exe for 64-bit Windows (local + online AI), or MobileAIStudio-PC-ia32.exe for old 32-bit Windows (online AI). Both run without installing. Works on Windows 7, 8, 10 and 11."

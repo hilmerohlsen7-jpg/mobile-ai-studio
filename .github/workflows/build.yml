@@ -3,7 +3,7 @@ name: Build APK
 on:
   push:
     branches: [main]
-    paths-ignore: ['pc/**', '.github/workflows/pc-tool.yml']
+    paths-ignore: ['pc/**', 'pc-app/**', '.github/workflows/pc-tool.yml', '.github/workflows/pc-app.yml']
   workflow_dispatch:
 
 permissions:

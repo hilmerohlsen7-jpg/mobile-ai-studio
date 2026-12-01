@@ -1,0 +1,9 @@
+{
+  "appId": "com.mobileaistudio.pc",
+  "productName": "Mobile AI Studio",
+  "directories": {"output": "dist-ia32"},
+  "files": ["main.js", "preload.js", "bridge.js", "models.json", "www/**"],
+  "win": {"target": [{"target": "portable", "arch": ["ia32"]}]},
+  "portable": {"artifactName": "MobileAIStudio-PC-ia32.exe"},
+  "compression": "normal"
+}

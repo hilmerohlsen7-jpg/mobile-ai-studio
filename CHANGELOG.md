@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-01
+- Windows app, step 1 (pc-app/): the phone app page in a Windows window, built for Windows 7-11, 32 and 64-bit. AI chat, online AI, model download/import, web lookup. 64-bit also runs local models (llama.cpp). Released as `pc-app` on the Releases page.
+
 ## 2026-11-24
 - File Manager: tick boxes on the app rows (App manager) with a bar to back up or uninstall all ticked apps in one go
 - File Manager: **Configure buttons** (choose which buttons show on the side strip), **Tweaks** (show hidden files, compact rows, start sort order) and **Add shortcut** for the current folder (shows on Home)

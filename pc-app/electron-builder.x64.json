@@ -1,0 +1,10 @@
+{
+  "appId": "com.mobileaistudio.pc",
+  "productName": "Mobile AI Studio",
+  "directories": {"output": "dist-x64"},
+  "files": ["main.js", "preload.js", "bridge.js", "models.json", "www/**"],
+  "win": {"target": [{"target": "portable", "arch": ["x64"]}]},
+  "portable": {"artifactName": "MobileAIStudio-PC-x64.exe"},
+  "compression": "normal",
+  "extraResources": [{"from": "llama-x64", "to": "llama"}]
+}
