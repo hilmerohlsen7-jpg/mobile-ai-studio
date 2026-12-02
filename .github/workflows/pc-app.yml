@@ -25,6 +25,10 @@ jobs:
           echo "llama.cpp tag: $tag"
           git clone --depth 1 --branch "$tag" https://github.com/ggml-org/llama.cpp src
           cd src
+          perl -0pi -e 's/#error\s*\\\s*"cpp-httplib doesn.t support Windows 8 or lower[^"]*"//' vendor/cpp-httplib/httplib.h
+          perl -0pi -e 's/CREATEFILE2_EXTENDED_PARAMETERS params\{\};\s*params\.dwSize = sizeof\(params\);\s*params\.dwFileFlags = FILE_FLAG_BACKUP_SEMANTICS;[^\n]*\n\s*auto h = ::CreateFile2\(wpath\.c_str\(\), 0,\s*FILE_SHARE_READ \| FILE_SHARE_WRITE \| FILE_SHARE_DELETE,\s*OPEN_EXISTING, &params\);/auto h = ::CreateFileW(wpath.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);/' vendor/cpp-httplib/httplib.cpp
+          perl -0pi -e 's/::CreateFile2\(wpath\.c_str\(\), GENERIC_READ,\s*FILE_SHARE_READ \| FILE_SHARE_WRITE, OPEN_EXISTING, NULL\)/::CreateFileW(wpath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL)/' vendor/cpp-httplib/httplib.cpp
+          if grep -n "CreateFile2\|doesn.t support Windows 8" vendor/cpp-httplib/httplib.cpp vendor/cpp-httplib/httplib.h; then echo "PATCH FAILED"; exit 1; fi
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=OFF -DGGML_FMA=OFF -DGGML_F16C=ON -DGGML_WIN_VER=0x601 \
             -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=ON \
             -DCMAKE_C_FLAGS="-D_WIN32_WINNT=0x0601" -DCMAKE_CXX_FLAGS="-D_WIN32_WINNT=0x0601" \
