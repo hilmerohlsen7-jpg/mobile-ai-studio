@@ -37,10 +37,10 @@ jobs:
           mkdir -p ../compat && cp build/bin/llama-server.exe ../compat/
           ls -la ../compat
           echo "=== IMPORTS ==="
-          objdump -p ../compat/llama-server.exe | awk '/DLL Name:/{d=$3} /^\t[0-9a-f]+ +[0-9]+ +[A-Za-z_]/{print d, $3}' | sort -u > ../imports.txt || true
-          wc -l ../imports.txt
-          grep -iE "Precise|CreateFile2|PrefetchVirtual|WaitOnAddress|SetThreadInformation|GetQueuedCompletionStatusEx|SetThreadDescription|InitializeConditionVariable|SleepConditionVariable|WakeAllConditionVariable|GetTickCount64|api-ms|timespec|_Xtime" ../imports.txt || echo none
-          echo "=== ALL ==="; cat ../imports.txt | tr '\n' ';'
+          objdump -p ../compat/llama-server.exe > ../imports.txt || true
+          grep "DLL Name" ../imports.txt || true
+          grep -iE "Precise|CreateFile2|PrefetchVirtual|WaitOnAddress|SetThreadInformation|GetQueuedCompletionStatusEx|SetThreadDescription|GetTickCount64|ConditionVariable|timespec|SRWLock|GetNativeSystemInfo|SetThreadIdealProcessorEx|GetLogicalProcessorInformationEx|SetThreadGroupAffinity|GetCurrentProcessorNumberEx" ../imports.txt || echo none
+          echo "=== ALL ==="; awk '$NF ~ /^[A-Za-z_][A-Za-z0-9_]*$/ {print $NF}' ../imports.txt | sort -u | tr '\n' ' '
       - uses: actions/upload-artifact@v4
         with:
           name: llama-compat
