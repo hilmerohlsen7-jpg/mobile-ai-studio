@@ -10,7 +10,36 @@ permissions:
   contents: write
 
 jobs:
+  engine-compat:
+    runs-on: windows-latest
+    steps:
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja git
+      - name: Build llama-server that runs on old Windows (static, AVX, no AVX2)
+        shell: msys2 {0}
+        run: |
+          tag=$(curl -s "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=30" | grep -o '"tag_name": *"b[0-9]*"' | head -1 | grep -o 'b[0-9]*')
+          echo "llama.cpp tag: $tag"
+          git clone --depth 1 --branch "$tag" https://github.com/ggml-org/llama.cpp src
+          cd src
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=OFF -DGGML_FMA=OFF -DGGML_F16C=ON -DGGML_WIN_VER=0x601 \
+            -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=ON \
+            -DCMAKE_C_FLAGS="-D_WIN32_WINNT=0x0601" -DCMAKE_CXX_FLAGS="-D_WIN32_WINNT=0x0601" \
+            -DCMAKE_EXE_LINKER_FLAGS="-static -static-libgcc -static-libstdc++"
+          cmake --build build --target llama-server -j 4
+          mkdir -p ../compat && cp build/bin/llama-server.exe ../compat/
+          ls -la ../compat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: llama-compat
+          path: compat/llama-server.exe
+
   exe:
+    needs: engine-compat
+    if: ${{ !cancelled() }}
     runs-on: windows-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -35,6 +64,11 @@ jobs:
             echo "::warning::No llama.cpp Windows build found - the app will only have online AI."
             echo "none" > pc-app/llama-x64/README.txt
           fi
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: llama-compat
+          path: pc-app/llama-x64/compat
       - name: Build
         shell: bash
         working-directory: pc-app

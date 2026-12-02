@@ -65,17 +65,22 @@ class Bridge {
   js(fn, arg) { this.env.send(fn, arg); }
 
   // ---------- llama.cpp engine ----------
-  enginePath() {
-    const dirs = [path.join(this.env.resources || '', 'llama'), path.join(__dirname, 'llama-x64')];
-    for (const d of dirs) {
-      for (const sub of ['', 'build/bin', 'bin']) {
-        const p = path.join(d, sub, 'llama-server.exe');
-        if (fs.existsSync(p)) return p;
+  enginePaths() {
+    const out = [];
+    for (const d of [path.join(this.env.resources || '', 'llama'), path.join(__dirname, 'llama-x64')]) {
+      for (const base of [d, path.join(d, 'compat')]) {
+        for (const sub of ['', 'build/bin', 'bin']) {
+          const p = path.join(base, sub, 'llama-server.exe');
+          if (fs.existsSync(p) && !out.includes(p)) out.push(p);
+        }
       }
     }
-    return '';
+    // the official build first, the old-Windows build second
+    out.sort((x, y) => (x.includes('compat') ? 1 : 0) - (y.includes('compat') ? 1 : 0));
+    return out;
   }
-  engineOk() { return process.platform === 'win32' ? (process.arch === 'x64' && !!this.enginePath()) : false; }
+  enginePath() { return this.enginePaths()[0] || ''; }
+  engineOk() { return process.platform === 'win32' && process.arch === 'x64' && this.enginePaths().length > 0; }
 
   cpuName() { try { return (os.cpus()[0] || {}).model || ''; } catch (e) { return ''; } }
 
@@ -427,25 +432,36 @@ class Bridge {
     const key = file + '|' + nctx + '|' + threads;
     if (this.server && this.server.key === key && !this.server.dead) return this.server.port;
     this.stopServer();
-    const exe = this.enginePath();
-    if (!exe) throw new Error('This PC version has no local AI engine. Use Settings, Online AI, or run the 64-bit version on a newer Windows.');
-    const port = await this.freePort();
-    const args = ['-m', file, '--host', '127.0.0.1', '--port', String(port), '-c', String(nctx)];
-    if (threads > 0) args.push('-t', String(threads));
-    const proc = spawn(exe, args, { cwd: path.dirname(exe), windowsHide: true });
-    const srv = { proc, port, key, dead: false, log: '' };
-    const keep = c => { srv.log = (srv.log + c.toString()).slice(-4000); };
-    proc.stdout.on('data', keep); proc.stderr.on('data', keep);
-    proc.on('exit', () => { srv.dead = true; });
-    proc.on('error', e => { srv.dead = true; srv.log += e.message; });
-    this.server = srv;
-    for (let i = 0; i < 600; i++) {
-      if (srv.dead) { this.server = null; throw new Error('The local AI engine could not start on this PC. ' + (srv.log.split('\n').filter(Boolean).pop() || '')); }
-      if (this.cancel) { this.stopServer(); throw new Error('__stopped'); }
-      if (await this.getJson(port, '/health') === 200) return port;
-      await new Promise(r => setTimeout(r, 500));
+    const exes = this.enginePaths();
+    if (!exes.length || process.arch !== 'x64') throw new Error('This PC version has no local AI engine. Use Settings, Online AI, or run the 64-bit version.');
+    if (this.goodExe) exes.sort((x, y) => (x === this.goodExe ? -1 : 0) - (y === this.goodExe ? -1 : 0));
+    const fails = [];
+    for (const exe of exes) {
+      const port = await this.freePort();
+      const args = ['-m', file, '--host', '127.0.0.1', '--port', String(port), '-c', String(nctx)];
+      if (threads > 0) args.push('-t', String(threads));
+      const proc = spawn(exe, args, { cwd: path.dirname(exe), windowsHide: true });
+      const srv = { proc, port, key, dead: false, log: '', code: null };
+      const keep = c => { srv.log = (srv.log + c.toString()).slice(-4000); };
+      proc.stdout.on('data', keep); proc.stderr.on('data', keep);
+      proc.on('exit', c => { srv.dead = true; srv.code = c; });
+      proc.on('error', e => { srv.dead = true; srv.log += e.message; });
+      this.server = srv;
+      let ok = false;
+      for (let i = 0; i < 600; i++) {
+        if (srv.dead) break;
+        if (this.cancel) { this.stopServer(); throw new Error('__stopped'); }
+        if (await this.getJson(port, '/health') === 200) { ok = true; break; }
+        await new Promise(r => setTimeout(r, 500));
+      }
+      if (ok) { this.goodExe = exe; return port; }
+      const lines = srv.log.split('\n').map(x => x.trim()).filter(Boolean);
+      const hex = srv.code == null ? '' : ' (code 0x' + (srv.code >>> 0).toString(16).toUpperCase() + ')';
+      fails.push((exe.includes('compat') ? 'Old-Windows engine' : 'Main engine') + hex + (lines.length ? ': ' + lines.slice(-2).join(' | ').slice(0, 300) : ''));
+      this.stopServer();
+      if (!srv.dead) break;
     }
-    this.stopServer(); throw new Error('The model took too long to load.');
+    throw new Error('The local AI engine could not start on this PC. ' + fails.join(' -- '));
   }
 
   async chat(requestJson) {
