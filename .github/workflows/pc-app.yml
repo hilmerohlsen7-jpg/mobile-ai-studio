@@ -28,6 +28,8 @@ jobs:
           perl -0pi -e 's/#error\s*\\\s*"cpp-httplib doesn.t support Windows 8 or lower[^"]*"//' vendor/cpp-httplib/httplib.h
           perl -0pi -e 's/CREATEFILE2_EXTENDED_PARAMETERS params\{\};\s*params\.dwSize = sizeof\(params\);\s*params\.dwFileFlags = FILE_FLAG_BACKUP_SEMANTICS;[^\n]*\n\s*auto h = ::CreateFile2\(wpath\.c_str\(\), 0,\s*FILE_SHARE_READ \| FILE_SHARE_WRITE \| FILE_SHARE_DELETE,\s*OPEN_EXISTING, &params\);/auto h = ::CreateFileW(wpath.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);/' vendor/cpp-httplib/httplib.cpp
           perl -0pi -e 's/::CreateFile2\(wpath\.c_str\(\), GENERIC_READ,\s*FILE_SHARE_READ \| FILE_SHARE_WRITE, OPEN_EXISTING, NULL\)/::CreateFileW(wpath.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL)/' vendor/cpp-httplib/httplib.cpp
+          perl -0pi -e 's/::CreateFileMappingFromApp\(hFile_, NULL, PAGE_READONLY, size_, NULL\)/::CreateFileMappingW(hFile_, NULL, PAGE_READONLY, (DWORD)((ULONG64)size_ >> 32), (DWORD)(size_ & 0xFFFFFFFF), NULL)/; s/::MapViewOfFileFromApp\(hMapping_, FILE_MAP_READ, 0, 0\)/::MapViewOfFile(hMapping_, FILE_MAP_READ, 0, 0, 0)/' vendor/cpp-httplib/httplib.cpp
+          if grep -n "FromApp" vendor/cpp-httplib/httplib.cpp; then echo "PATCH FAILED"; exit 1; fi
           if grep -n "CreateFile2\|doesn.t support Windows 8" vendor/cpp-httplib/httplib.cpp vendor/cpp-httplib/httplib.h; then echo "PATCH FAILED"; exit 1; fi
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=OFF -DGGML_FMA=OFF -DGGML_F16C=ON -DGGML_WIN_VER=0x601 \
             -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=ON \
@@ -39,7 +41,7 @@ jobs:
           echo "=== IMPORTS ==="
           objdump -p ../compat/llama-server.exe > ../imports.txt || true
           grep "DLL Name" ../imports.txt || true
-          grep -iE "Precise|CreateFile2|PrefetchVirtual|WaitOnAddress|SetThreadInformation|GetQueuedCompletionStatusEx|SetThreadDescription|GetTickCount64|ConditionVariable|timespec|SRWLock|GetNativeSystemInfo|SetThreadIdealProcessorEx|GetLogicalProcessorInformationEx|SetThreadGroupAffinity|GetCurrentProcessorNumberEx" ../imports.txt || echo none
+          if grep -E "FromApp|GetSystemTimePrecise|CreateFile2|WaitOnAddress|PrefetchVirtualMemory|SetThreadDescription|GetQueuedCompletionStatusEx|SetThreadInformation" ../imports.txt; then echo "WIN8 API STILL USED"; exit 1; fi
           echo "=== ALL ==="; awk '$NF ~ /^[A-Za-z_][A-Za-z0-9_]*$/ {print $NF}' ../imports.txt | sort -u | tr '\n' ' '
       - uses: actions/upload-artifact@v4
         with:
