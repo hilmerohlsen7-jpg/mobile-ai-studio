@@ -12,6 +12,10 @@ permissions:
 jobs:
   engine-compat:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [compat, compat-sse]
     steps:
       - uses: msys2/setup-msys2@v2
         with:
@@ -31,7 +35,7 @@ jobs:
           perl -0pi -e 's/::CreateFileMappingFromApp\(hFile_, NULL, PAGE_READONLY, size_, NULL\)/::CreateFileMappingW(hFile_, NULL, PAGE_READONLY, (DWORD)((ULONG64)size_ >> 32), (DWORD)(size_ & 0xFFFFFFFF), NULL)/; s/::MapViewOfFileFromApp\(hMapping_, FILE_MAP_READ, 0, 0\)/::MapViewOfFile(hMapping_, FILE_MAP_READ, 0, 0, 0)/' vendor/cpp-httplib/httplib.cpp
           if grep -n "FromApp" vendor/cpp-httplib/httplib.cpp; then echo "PATCH FAILED"; exit 1; fi
           if grep -n "CreateFile2\|doesn.t support Windows 8" vendor/cpp-httplib/httplib.cpp vendor/cpp-httplib/httplib.h; then echo "PATCH FAILED"; exit 1; fi
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_AVX=ON -DGGML_AVX2=OFF -DGGML_FMA=OFF -DGGML_F16C=ON -DGGML_WIN_VER=0x601 \
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_AVX2=OFF -DGGML_FMA=OFF -DGGML_BMI2=OFF ${{ matrix.variant == 'compat' && '-DGGML_AVX=ON -DGGML_F16C=ON -DGGML_SSE42=ON' || '-DGGML_AVX=OFF -DGGML_F16C=OFF -DGGML_SSE42=OFF' }} -DGGML_WIN_VER=0x601 \
             -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=ON \
             -DCMAKE_C_FLAGS="-D_WIN32_WINNT=0x0601" -DCMAKE_CXX_FLAGS="-D_WIN32_WINNT=0x0601" \
             -DCMAKE_EXE_LINKER_FLAGS="-static -static-libgcc -static-libstdc++"
@@ -45,7 +49,7 @@ jobs:
           echo "=== ALL ==="; awk '$NF ~ /^[A-Za-z_][A-Za-z0-9_]*$/ {print $NF}' ../imports.txt | sort -u | tr '\n' ' '
       - uses: actions/upload-artifact@v4
         with:
-          name: llama-compat
+          name: llama-${{ matrix.variant }}
           path: compat/llama-server.exe
 
   exe:
@@ -80,6 +84,11 @@ jobs:
         with:
           name: llama-compat
           path: pc-app/llama-x64/compat
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: llama-compat-sse
+          path: pc-app/llama-x64/compat-sse
       - name: Build
         shell: bash
         working-directory: pc-app

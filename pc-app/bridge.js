@@ -68,7 +68,7 @@ class Bridge {
   enginePaths() {
     const out = [];
     for (const d of [path.join(this.env.resources || '', 'llama'), path.join(__dirname, 'llama-x64')]) {
-      for (const base of [d, path.join(d, 'compat')]) {
+      for (const base of [d, path.join(d, 'compat'), path.join(d, 'compat-sse')]) {
         for (const sub of ['', 'build/bin', 'bin']) {
           const p = path.join(base, sub, 'llama-server.exe');
           if (fs.existsSync(p) && !out.includes(p)) out.push(p);
@@ -76,7 +76,8 @@ class Bridge {
       }
     }
     // the official build first, the old-Windows build second
-    out.sort((x, y) => (x.includes('compat') ? 1 : 0) - (y.includes('compat') ? 1 : 0));
+    const rank = x => (x.includes('compat-sse') ? 2 : x.includes('compat') ? 1 : 0);
+    out.sort((x, y) => rank(x) - rank(y));
     return out;
   }
   enginePath() { return this.enginePaths()[0] || ''; }
@@ -457,7 +458,7 @@ class Bridge {
       if (ok) { this.goodExe = exe; return port; }
       const lines = srv.log.split('\n').map(x => x.trim()).filter(Boolean);
       const hex = srv.code == null ? '' : ' (code 0x' + (srv.code >>> 0).toString(16).toUpperCase() + ')';
-      fails.push((exe.includes('compat') ? 'Old-Windows engine' : 'Main engine') + hex + (lines.length ? ': ' + lines.slice(-2).join(' | ').slice(0, 300) : ''));
+      fails.push((exe.includes('compat-sse') ? 'Basic engine' : exe.includes('compat') ? 'Old-Windows engine' : 'Main engine') + hex + (lines.length ? ': ' + lines.slice(-2).join(' | ').slice(0, 300) : ''));
       this.stopServer();
       if (!srv.dead) break;
     }
