@@ -36,6 +36,11 @@ jobs:
           cmake --build build --target llama-server -j 4
           mkdir -p ../compat && cp build/bin/llama-server.exe ../compat/
           ls -la ../compat
+          echo "=== IMPORTS ==="
+          objdump -p ../compat/llama-server.exe | awk '/DLL Name:/{d=$3} /^\t[0-9a-f]+ +[0-9]+ +[A-Za-z_]/{print d, $3}' | sort -u > ../imports.txt || true
+          wc -l ../imports.txt
+          grep -iE "Precise|CreateFile2|PrefetchVirtual|WaitOnAddress|SetThreadInformation|GetQueuedCompletionStatusEx|SetThreadDescription|InitializeConditionVariable|SleepConditionVariable|WakeAllConditionVariable|GetTickCount64|api-ms|timespec|_Xtime" ../imports.txt || echo none
+          echo "=== ALL ==="; cat ../imports.txt | tr '\n' ';'
       - uses: actions/upload-artifact@v4
         with:
           name: llama-compat
