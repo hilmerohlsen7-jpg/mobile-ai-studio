@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-17 (c)
+- Browser: floating video window no longer fights the page. The "press play again" check runs every 3 seconds and only after the video stayed paused twice, and the page's title is no longer touched while the small window is up.
+
 ## 2026-12-17 (b)
 - Browser: floating video window is tall for YouTube Shorts / Reels / TikTok, and asks YouTube for a lower quality (360p at most) while the window is small, to cut buffering. Full quality returns when you expand it.
 

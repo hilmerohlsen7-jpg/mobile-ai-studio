@@ -244,7 +244,7 @@ class BrowserActivity : Activity() {
             val c = cur
             if (c == null || !c.playing || ytId(c.url) == null) { watching = false; return }
             val cid = ytId(c.url); if (cid != null && !ytUrls.containsKey(cid) && System.currentTimeMillis() - (ytTried[cid] ?: 0L) > 15000L) { ytTried[cid] = System.currentTimeMillis(); Thread { val u = YtStreams.resolve(this@BrowserActivity, cid); if (u != null) ytUrls[cid] = u }.start() }
-            if (!pipOnNative()) readTime(c.session) { sec -> lastTime = sec; lastTimeId = ytId(c.url) ?: "" }
+            if (!pipOnNative() && !pipKeep && !isInPictureInPictureMode) readTime(c.session) { sec -> lastTime = sec; lastTimeId = ytId(c.url) ?: "" }
             main.postDelayed(this, 2000)
         } }
         main.postDelayed(r, 1500)
@@ -329,8 +329,8 @@ class BrowserActivity : Activity() {
         if (!pipKeep) return
         if (nativePip != null) { main.postDelayed({ keepPlaying() }, 1000); return }
         try { (pipSession ?: cur?.session)?.setActive(true) } catch (_: Throwable) {}
-        try { (pipSession ?: cur?.session)?.loadUri("javascript:" + Uri.encode("(function(){var v=[].slice.call(document.querySelectorAll('video'));v.forEach(function(x){if(x.paused&&!x.ended&&x.readyState>2&&window.__wasPlaying!==false)try{x.play()}catch(e){}})})();void 0")) } catch (_: Throwable) {}
-        main.postDelayed({ keepPlaying() }, 1000)
+        try { (pipSession ?: cur?.session)?.loadUri("javascript:" + Uri.encode("(function(){var v=[].slice.call(document.querySelectorAll('video'));v.forEach(function(x){if(x.paused&&!x.ended&&x.readyState>2){window.__pc=(window.__pc||0)+1;if(window.__pc>=2){window.__pc=0;try{x.play()}catch(e){}}}else window.__pc=0})})();void 0")) } catch (_: Throwable) {}
+        main.postDelayed({ keepPlaying() }, 3000)
     }
     /** Floating window for any site: the page's own video is stretched over the whole window, everything else hidden, and the page is told it is still visible so it does not pause. */
     private fun pipScroll(on: Boolean) {
@@ -345,7 +345,6 @@ if(!window.__pipsave){window.__pipsave=[];var e=v.parentElement;while(e&&e!==doc
 var st=document.getElementById('__pipcss');if(!st){st=document.createElement('style');st.id='__pipcss';document.documentElement.appendChild(st)}
 st.textContent='html,body{background:#000!important;overflow:hidden!important}body *{visibility:hidden!important}video.__pipvid{visibility:visible!important;position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important;z-index:2147483647!important;object-fit:contain!important;background:#000!important}';
 v.classList.add('__pipvid');
-try{if(v.paused&&!v.ended)v.play()}catch(e){}
 try{var pl=document.getElementById('movie_player')||document.querySelector('.html5-video-player');if(pl&&pl.setPlaybackQualityRange&&!window.__pipq){window.__pipq=1;pl.setPlaybackQualityRange('tiny','medium')}}catch(e){}
 })();void 0"""
         val offJs = """(function(){window.__pipon=0;var st=document.getElementById('__pipcss');if(st)st.remove();
