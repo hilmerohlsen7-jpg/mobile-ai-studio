@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-17 (b)
+- Browser: floating video window is tall for YouTube Shorts / Reels / TikTok, and asks YouTube for a lower quality (360p at most) while the window is small, to cut buffering. Full quality returns when you expand it.
+
 ## 2026-12-17
 - Browser: fixed the black screen after leaving to the home screen and coming back. The page is switched on and redrawn when you return, and if Android killed the page in the background it is opened again at the same address.
 - Browser: new floating video window for every site. The page's own video is stretched over the whole small window (no page around it), and the page is told it is still visible so it does not pause itself. Replaces the scroll trick (the public YouTube helper services it relied on are mostly gone).

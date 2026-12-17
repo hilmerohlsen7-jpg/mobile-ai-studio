@@ -346,18 +346,25 @@ var st=document.getElementById('__pipcss');if(!st){st=document.createElement('st
 st.textContent='html,body{background:#000!important;overflow:hidden!important}body *{visibility:hidden!important}video.__pipvid{visibility:visible!important;position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important;z-index:2147483647!important;object-fit:contain!important;background:#000!important}';
 v.classList.add('__pipvid');
 try{if(v.paused&&!v.ended)v.play()}catch(e){}
+try{var pl=document.getElementById('movie_player')||document.querySelector('.html5-video-player');if(pl&&pl.setPlaybackQualityRange&&!window.__pipq){window.__pipq=1;pl.setPlaybackQualityRange('tiny','medium')}}catch(e){}
 })();void 0"""
         val offJs = """(function(){window.__pipon=0;var st=document.getElementById('__pipcss');if(st)st.remove();
 [].slice.call(document.querySelectorAll('video.__pipvid')).forEach(function(v){v.classList.remove('__pipvid')});
 if(window.__pipsave){window.__pipsave.forEach(function(x){if(x[1]===null)x[0].removeAttribute('style');else x[0].setAttribute('style',x[1])});window.__pipsave=null}
+try{var pl=document.getElementById('movie_player')||document.querySelector('.html5-video-player');if(pl&&pl.setPlaybackQualityRange&&window.__pipq){window.__pipq=0;pl.setPlaybackQualityRange('tiny','highres')}}catch(e){}
 window.dispatchEvent(new Event('resize'))})();void 0"""
         try { cur?.session?.loadUri("javascript:" + Uri.encode(if (on) onJs else offJs)) } catch (_: Throwable) {}
+    }
+    /** Tall videos (YouTube Shorts, Reels, TikTok) get a tall floating window. */
+    private fun pipRatio(): android.util.Rational {
+        val u = (cur?.url ?: "").lowercase()
+        return if (u.contains("/shorts/") || u.contains("/reel/") || u.contains("/reels/") || u.contains("tiktok.com")) android.util.Rational(9, 16) else android.util.Rational(16, 9)
     }
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if ((fs || cur?.playing == true) && android.os.Build.VERSION.SDK_INT >= 26) try {
             pipping = true
-            enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9)).build())
+            enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(pipRatio()).build())
         } catch (_: Throwable) {}
     }
     private fun popTop(): Boolean {
