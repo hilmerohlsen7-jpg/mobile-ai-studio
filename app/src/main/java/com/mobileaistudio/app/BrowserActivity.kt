@@ -325,12 +325,26 @@ class BrowserActivity : Activity() {
         main.postDelayed({ fin(null) }, 1200)
     }
     /** While the floating window is up: keep the page awake and press play again if the engine or the site paused the video. */
+    private var keepTick = 0
+    /** Keeps the page switched on and focused (the phone switches it off when the activity pauses, which is what froze the video). */
+    private fun keepAwake() {
+        val ss = pipSession ?: cur?.session ?: return
+        try { ss.setActive(true); ss.setFocused(true) } catch (_: Throwable) {}
+    }
+    override fun onPause() {
+        super.onPause()
+        if (pipping || pipKeep || isInPictureInPictureMode) { keepAwake(); main.postDelayed({ keepAwake() }, 80); main.postDelayed({ keepAwake() }, 400) }
+    }
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (pipping || pipKeep || isInPictureInPictureMode) { keepAwake(); main.postDelayed({ keepAwake() }, 80) }
+    }
     private fun keepPlaying() {
         if (!pipKeep) return
         if (nativePip != null) { main.postDelayed({ keepPlaying() }, 1000); return }
-        try { (pipSession ?: cur?.session)?.setActive(true) } catch (_: Throwable) {}
-        try { (pipSession ?: cur?.session)?.loadUri("javascript:" + Uri.encode("(function(){var v=[].slice.call(document.querySelectorAll('video'));v.forEach(function(x){if(x.paused&&!x.ended&&x.readyState>2){window.__pc=(window.__pc||0)+1;if(window.__pc>=2){window.__pc=0;try{x.play()}catch(e){}}}else window.__pc=0})})();void 0")) } catch (_: Throwable) {}
-        main.postDelayed({ keepPlaying() }, 3000)
+        keepAwake()
+        if (++keepTick % 4 == 0) try { (pipSession ?: cur?.session)?.loadUri("javascript:" + Uri.encode("(function(){var v=[].slice.call(document.querySelectorAll('video'));v.forEach(function(x){if(x.paused&&!x.ended&&x.readyState>2){window.__pc=(window.__pc||0)+1;if(window.__pc>=2){window.__pc=0;try{x.play()}catch(e){}}}else window.__pc=0})})();void 0")) } catch (_: Throwable) {}
+        main.postDelayed({ keepPlaying() }, 500)
     }
     /** Floating window for any site: the page's own video is stretched over the whole window, everything else hidden, and the page is told it is still visible so it does not pause. */
     private fun pipScroll(on: Boolean) {
@@ -339,6 +353,7 @@ if(!window.__pipv){window.__pipv=1;
  try{Object.defineProperty(document,'hidden',{get:function(){return false},configurable:true});Object.defineProperty(document,'visibilityState',{get:function(){return 'visible'},configurable:true});Object.defineProperty(document,'webkitHidden',{get:function(){return false},configurable:true})}catch(e){}
  ['visibilitychange','webkitvisibilitychange','pagehide','blur'].forEach(function(n){(n=='blur'?window:document).addEventListener(n,function(e){if(window.__pipon)e.stopImmediatePropagation()},true)});
 }
+try{document.hasFocus=function(){return true}}catch(e){}
 var vs=[].slice.call(document.querySelectorAll('video')).sort(function(a,b){return b.videoWidth*b.videoHeight-a.videoWidth*a.videoHeight});var v=vs[0];if(!v)return;
 window.__pipon=1;
 if(!window.__pipsave){window.__pipsave=[];var e=v.parentElement;while(e&&e!==document.documentElement){window.__pipsave.push([e,e.getAttribute('style')]);['transform','contain','filter','will-change','perspective','overflow','clip-path','backdrop-filter'].forEach(function(k){e.style.setProperty(k,k=='overflow'?'visible':k=='will-change'?'auto':'none','important')});e=e.parentElement}}

@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-17 (d)
+- Browser: floating video no longer freezes with short bursts of play. The page is kept switched on and focused the moment the browser goes to the floating window (the phone was switching it off), not just every few seconds.
+
 ## 2026-12-17 (c)
 - Browser: floating video window no longer fights the page. The "press play again" check runs every 3 seconds and only after the video stayed paused twice, and the page's title is no longer touched while the small window is up.
 
