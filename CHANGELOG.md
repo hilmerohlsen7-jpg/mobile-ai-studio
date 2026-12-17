@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-17 (e)
+- Browser: floating video can no longer be paused by the page or the phone while the small window is up (the page's pause is ignored, and any pause is answered with play at once).
+
 ## 2026-12-17 (d)
 - Browser: floating video no longer freezes with short bursts of play. The page is kept switched on and focused the moment the browser goes to the floating window (the phone was switching it off), not just every few seconds.
 

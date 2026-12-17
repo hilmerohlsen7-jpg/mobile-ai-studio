@@ -350,6 +350,7 @@ class BrowserActivity : Activity() {
     private fun pipScroll(on: Boolean) {
         val onJs = """(function(){
 if(!window.__pipv){window.__pipv=1;
+ try{var __op=HTMLMediaElement.prototype.pause;HTMLMediaElement.prototype.pause=function(){if(window.__pipon)return;return __op.apply(this,arguments)}}catch(e){}
  try{Object.defineProperty(document,'hidden',{get:function(){return false},configurable:true});Object.defineProperty(document,'visibilityState',{get:function(){return 'visible'},configurable:true});Object.defineProperty(document,'webkitHidden',{get:function(){return false},configurable:true})}catch(e){}
  ['visibilitychange','webkitvisibilitychange','pagehide','blur'].forEach(function(n){(n=='blur'?window:document).addEventListener(n,function(e){if(window.__pipon)e.stopImmediatePropagation()},true)});
 }
@@ -360,6 +361,7 @@ if(!window.__pipsave){window.__pipsave=[];var e=v.parentElement;while(e&&e!==doc
 var st=document.getElementById('__pipcss');if(!st){st=document.createElement('style');st.id='__pipcss';document.documentElement.appendChild(st)}
 st.textContent='html,body{background:#000!important;overflow:hidden!important}body *{visibility:hidden!important}video.__pipvid{visibility:visible!important;position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important;z-index:2147483647!important;object-fit:contain!important;background:#000!important}';
 v.classList.add('__pipvid');
+if(!v.__pipl){v.__pipl=1;v.addEventListener('pause',function(){if(window.__pipon&&!v.ended)setTimeout(function(){try{v.play()}catch(e){}},0)})}
 try{var pl=document.getElementById('movie_player')||document.querySelector('.html5-video-player');if(pl&&pl.setPlaybackQualityRange&&!window.__pipq){window.__pipq=1;pl.setPlaybackQualityRange('tiny','medium')}}catch(e){}
 })();void 0"""
         val offJs = """(function(){window.__pipon=0;var st=document.getElementById('__pipcss');if(st)st.remove();
@@ -766,7 +768,11 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
         }
         s.mediaSessionDelegate = object : MediaSession.Delegate {
             override fun onPlay(session: GeckoSession, mediaSession: MediaSession) { t.playing = true; runOnUiThread { if (t === cur) watchYt(t) } }
-            override fun onPause(session: GeckoSession, mediaSession: MediaSession) { t.playing = false }
+            override fun onPause(session: GeckoSession, mediaSession: MediaSession) {
+                // in the floating window nobody can press pause, so a pause there is the page or the phone getting in the way: press play again at once
+                if ((pipKeep || pipping) && t === cur) { main.postDelayed({ try { mediaSession.play() } catch (_: Throwable) {} }, 150); return }
+                t.playing = false
+            }
             override fun onStop(session: GeckoSession, mediaSession: MediaSession) { t.playing = false }
         }
         s.open(rt)
