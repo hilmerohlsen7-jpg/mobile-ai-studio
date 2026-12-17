@@ -2,6 +2,10 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-17
+- Browser: fixed the black screen after leaving to the home screen and coming back. The page is switched on and redrawn when you return, and if Android killed the page in the background it is opened again at the same address.
+- Browser: new floating video window for every site. The page's own video is stretched over the whole small window (no page around it), and the page is told it is still visible so it does not pause itself. Replaces the scroll trick (the public YouTube helper services it relied on are mostly gone).
+
 ## 2026-12-01
 - Windows app, step 1 (pc-app/): the phone app page in a Windows window, built for Windows 7-11, 32 and 64-bit. AI chat, online AI, model download/import, web lookup. 64-bit also runs local models (llama.cpp). Released as `pc-app` on the Releases page.
 

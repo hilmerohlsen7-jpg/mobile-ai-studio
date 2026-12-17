@@ -222,7 +222,7 @@ class BrowserActivity : Activity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         if (!isInPictureInPictureMode) { pipping = false; pipKeep = false; if (nativePip != null) endNative() else if (pipSession != null) endEmbed() else pipScroll(false); setFs(geckoFs) }
-        else { topBar.visibility = View.GONE; navBar?.visibility = View.GONE; handle.visibility = View.GONE; if (!startEmbed()) { pipScroll(true); main.postDelayed({ if (pipping || fs) pipScroll(true) }, 700) }; pipKeep = true; keepPlaying() }
+        else { topBar.visibility = View.GONE; navBar?.visibility = View.GONE; handle.visibility = View.GONE; if (!startEmbed()) { pipScroll(true); main.postDelayed({ if (pipKeep) pipScroll(true) }, 700); main.postDelayed({ if (pipKeep) pipScroll(true) }, 2000) }; pipKeep = true; keepPlaying() }
     }
     private var pipKeep = false
     private val USE_EMBED = false   // YouTube answers error 152-4 to its embed player in this browser
@@ -332,12 +332,26 @@ class BrowserActivity : Activity() {
         try { (pipSession ?: cur?.session)?.loadUri("javascript:" + Uri.encode("(function(){var v=[].slice.call(document.querySelectorAll('video'));v.forEach(function(x){if(x.paused&&!x.ended&&x.readyState>2&&window.__wasPlaying!==false)try{x.play()}catch(e){}})})();void 0")) } catch (_: Throwable) {}
         main.postDelayed({ keepPlaying() }, 1000)
     }
-    /** Scrolls the page so the video's top edge is at the top of the small window (nothing is moved or resized). */
+    /** Floating window for any site: the page's own video is stretched over the whole window, everything else hidden, and the page is told it is still visible so it does not pause. */
     private fun pipScroll(on: Boolean) {
-        val css = "ytm-mobile-topbar-renderer,ytm-pivot-bar-renderer,ytm-open-app-promo-renderer,ytm-app-promo-renderer,ytm-search-header-renderer,header,.mobile-topbar-header,.mobile-topbar-header-content,[class*=open-app],[class*=topbar],[class*=masthead]{display:none!important}html,body{overflow-x:hidden!important}"
-        val js = if (on) "(function(){if(!document.getElementById('__pipcss')){var st=document.createElement('style');st.id='__pipcss';st.textContent='" + css + "';document.documentElement.appendChild(st)}var vs=[].slice.call(document.querySelectorAll('video')).sort(function(a,b){return b.videoWidth*b.videoHeight-a.videoWidth*a.videoHeight});var v=vs[0];if(!v)return;if(window.__ps===undefined)window.__ps=window.scrollY;setTimeout(function(){window.scrollTo(0,window.scrollY+v.getBoundingClientRect().top)},150)})();void 0"
-                 else "(function(){var st=document.getElementById('__pipcss');if(st)st.remove();if(window.__ps!==undefined){window.scrollTo(0,window.__ps);window.__ps=undefined}})();void 0"
-        try { cur?.session?.loadUri("javascript:" + Uri.encode(js)) } catch (_: Throwable) {}
+        val onJs = """(function(){
+if(!window.__pipv){window.__pipv=1;
+ try{Object.defineProperty(document,'hidden',{get:function(){return false},configurable:true});Object.defineProperty(document,'visibilityState',{get:function(){return 'visible'},configurable:true});Object.defineProperty(document,'webkitHidden',{get:function(){return false},configurable:true})}catch(e){}
+ ['visibilitychange','webkitvisibilitychange','pagehide','blur'].forEach(function(n){(n=='blur'?window:document).addEventListener(n,function(e){if(window.__pipon)e.stopImmediatePropagation()},true)});
+}
+var vs=[].slice.call(document.querySelectorAll('video')).sort(function(a,b){return b.videoWidth*b.videoHeight-a.videoWidth*a.videoHeight});var v=vs[0];if(!v)return;
+window.__pipon=1;
+if(!window.__pipsave){window.__pipsave=[];var e=v.parentElement;while(e&&e!==document.documentElement){window.__pipsave.push([e,e.getAttribute('style')]);['transform','contain','filter','will-change','perspective','overflow','clip-path','backdrop-filter'].forEach(function(k){e.style.setProperty(k,k=='overflow'?'visible':k=='will-change'?'auto':'none','important')});e=e.parentElement}}
+var st=document.getElementById('__pipcss');if(!st){st=document.createElement('style');st.id='__pipcss';document.documentElement.appendChild(st)}
+st.textContent='html,body{background:#000!important;overflow:hidden!important}body *{visibility:hidden!important}video.__pipvid{visibility:visible!important;position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important;z-index:2147483647!important;object-fit:contain!important;background:#000!important}';
+v.classList.add('__pipvid');
+try{if(v.paused&&!v.ended)v.play()}catch(e){}
+})();void 0"""
+        val offJs = """(function(){window.__pipon=0;var st=document.getElementById('__pipcss');if(st)st.remove();
+[].slice.call(document.querySelectorAll('video.__pipvid')).forEach(function(v){v.classList.remove('__pipvid')});
+if(window.__pipsave){window.__pipsave.forEach(function(x){if(x[1]===null)x[0].removeAttribute('style');else x[0].setAttribute('style',x[1])});window.__pipsave=null}
+window.dispatchEvent(new Event('resize'))})();void 0"""
+        try { cur?.session?.loadUri("javascript:" + Uri.encode(if (on) onJs else offJs)) } catch (_: Throwable) {}
     }
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
@@ -724,6 +738,9 @@ class BrowserActivity : Activity() {
             override fun onTitleChange(session: GeckoSession, title: String?) { if (title != null && title.startsWith("~~T|")) { val c = timeCb; timeCb = null; title.substring(4).toDoubleOrNull()?.let { x -> runOnUiThread { c?.invoke(x) } }; return }; t.title = title ?: ""; if (t.url.startsWith("http") && !t.priv) addHistory(t.url, t.title) }
             override fun onExternalResponse(session: GeckoSession, resp: WebResponse) { download(resp.uri) }
             override fun onCloseRequest(session: GeckoSession) { runOnUiThread { closeTab(t) } }
+            // Android (or the phone's battery saver) can kill the page's process while the browser is in the background: that is the black screen. Open the page again.
+            override fun onKill(session: GeckoSession) { runOnUiThread { revive(t) } }
+            override fun onCrash(session: GeckoSession) { runOnUiThread { revive(t) } }
             override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) { runOnUiThread { if (t === cur || !fullScreen) { geckoFs = fullScreen; if (!(pipping && !fullScreen)) setFs(fullScreen) } } }
         }
         s.mediaSessionDelegate = object : MediaSession.Delegate {
@@ -734,6 +751,32 @@ class BrowserActivity : Activity() {
         s.open(rt)
         applyDesktop(t)
         return t
+    }
+
+    /** Reopens a page whose process died and loads the same address again. */
+    private fun revive(t: Tab) {
+        if (!tabs.contains(t)) return
+        try { t.session.close() } catch (_: Throwable) {}
+        try { t.session.open(rt); applyDesktop(t) } catch (_: Throwable) {}
+        if (t === cur) { try { gv.releaseSession(); gv.setSession(t.session) } catch (_: Throwable) {} }
+        try { t.session.setActive(t === cur) } catch (_: Throwable) {}
+        if (!t.home && t.url.startsWith("http")) try { t.session.loadUri(t.url) } catch (_: Throwable) {}
+    }
+
+    /** Coming back from the home screen: make sure the page is switched on and drawn, and bring a dead page back. */
+    override fun onStart() {
+        super.onStart()
+        val t = cur ?: return
+        if (isInPictureInPictureMode) return
+        try {
+            if (!t.session.isOpen) { revive(t); return }
+            t.session.setActive(true)
+            gv.releaseSession(); gv.setSession(t.session)
+        } catch (_: Throwable) {}
+        main.postDelayed({
+            val c = cur ?: return@postDelayed
+            try { if (!c.session.isOpen) revive(c) else { c.session.setActive(true); gv.requestLayout() } } catch (_: Throwable) {}
+        }, 400)
     }
 
     internal fun newTab(url: String, priv: Boolean = false) {
