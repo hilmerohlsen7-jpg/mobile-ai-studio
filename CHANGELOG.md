@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-17 (f)
+- Browser: the floating video window has buttons: back 10 seconds, play/pause, forward 10 seconds.
+
 ## 2026-12-17 (e)
 - Browser: floating video can no longer be paused by the page or the phone while the small window is up (the page's pause is ignored, and any pause is answered with play at once).
 

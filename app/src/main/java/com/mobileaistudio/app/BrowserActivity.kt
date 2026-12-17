@@ -221,7 +221,7 @@ class BrowserActivity : Activity() {
     private var geckoFs = false
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        if (!isInPictureInPictureMode) { pipping = false; pipKeep = false; if (nativePip != null) endNative() else if (pipSession != null) endEmbed() else pipScroll(false); setFs(geckoFs) }
+        if (!isInPictureInPictureMode) { pipping = false; pipKeep = false; pipUnlisten(); if (nativePip != null) endNative() else if (pipSession != null) endEmbed() else pipScroll(false); setFs(geckoFs) }
         else { topBar.visibility = View.GONE; navBar?.visibility = View.GONE; handle.visibility = View.GONE; if (!startEmbed()) { pipScroll(true); main.postDelayed({ if (pipKeep) pipScroll(true) }, 700); main.postDelayed({ if (pipKeep) pipScroll(true) }, 2000) }; pipKeep = true; keepPlaying() }
     }
     private var pipKeep = false
@@ -343,14 +343,14 @@ class BrowserActivity : Activity() {
         if (!pipKeep) return
         if (nativePip != null) { main.postDelayed({ keepPlaying() }, 1000); return }
         keepAwake()
-        if (++keepTick % 4 == 0) try { (pipSession ?: cur?.session)?.loadUri("javascript:" + Uri.encode("(function(){var v=[].slice.call(document.querySelectorAll('video'));v.forEach(function(x){if(x.paused&&!x.ended&&x.readyState>2){window.__pc=(window.__pc||0)+1;if(window.__pc>=2){window.__pc=0;try{x.play()}catch(e){}}}else window.__pc=0})})();void 0")) } catch (_: Throwable) {}
+        if (++keepTick % 4 == 0) try { (pipSession ?: cur?.session)?.loadUri("javascript:" + Uri.encode("(function(){var v=[].slice.call(document.querySelectorAll('video'));v.forEach(function(x){if(x.paused&&!x.ended&&x.readyState>2&&window.__pipwant!==false){window.__pc=(window.__pc||0)+1;if(window.__pc>=2){window.__pc=0;try{x.play()}catch(e){}}}else window.__pc=0})})();void 0")) } catch (_: Throwable) {}
         main.postDelayed({ keepPlaying() }, 500)
     }
     /** Floating window for any site: the page's own video is stretched over the whole window, everything else hidden, and the page is told it is still visible so it does not pause. */
     private fun pipScroll(on: Boolean) {
         val onJs = """(function(){
 if(!window.__pipv){window.__pipv=1;
- try{var __op=HTMLMediaElement.prototype.pause;HTMLMediaElement.prototype.pause=function(){if(window.__pipon)return;return __op.apply(this,arguments)}}catch(e){}
+ try{var __op=HTMLMediaElement.prototype.pause;HTMLMediaElement.prototype.pause=function(){if(window.__pipon&&!window.__pipuser)return;return __op.apply(this,arguments)}}catch(e){}
  try{Object.defineProperty(document,'hidden',{get:function(){return false},configurable:true});Object.defineProperty(document,'visibilityState',{get:function(){return 'visible'},configurable:true});Object.defineProperty(document,'webkitHidden',{get:function(){return false},configurable:true})}catch(e){}
  ['visibilitychange','webkitvisibilitychange','pagehide','blur'].forEach(function(n){(n=='blur'?window:document).addEventListener(n,function(e){if(window.__pipon)e.stopImmediatePropagation()},true)});
 }
@@ -361,16 +361,54 @@ if(!window.__pipsave){window.__pipsave=[];var e=v.parentElement;while(e&&e!==doc
 var st=document.getElementById('__pipcss');if(!st){st=document.createElement('style');st.id='__pipcss';document.documentElement.appendChild(st)}
 st.textContent='html,body{background:#000!important;overflow:hidden!important}body *{visibility:hidden!important}video.__pipvid{visibility:visible!important;position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important;z-index:2147483647!important;object-fit:contain!important;background:#000!important}';
 v.classList.add('__pipvid');
-if(!v.__pipl){v.__pipl=1;v.addEventListener('pause',function(){if(window.__pipon&&!v.ended)setTimeout(function(){try{v.play()}catch(e){}},0)})}
+if(!v.__pipl){v.__pipl=1;v.addEventListener('pause',function(){if(window.__pipon&&window.__pipwant!==false&&!v.ended)setTimeout(function(){try{v.play()}catch(e){}},0)})}
 try{var pl=document.getElementById('movie_player')||document.querySelector('.html5-video-player');if(pl&&pl.setPlaybackQualityRange&&!window.__pipq){window.__pipq=1;pl.setPlaybackQualityRange('tiny','medium')}}catch(e){}
 })();void 0"""
-        val offJs = """(function(){window.__pipon=0;var st=document.getElementById('__pipcss');if(st)st.remove();
+        val offJs = """(function(){window.__pipon=0;window.__pipwant=true;var st=document.getElementById('__pipcss');if(st)st.remove();
 [].slice.call(document.querySelectorAll('video.__pipvid')).forEach(function(v){v.classList.remove('__pipvid')});
 if(window.__pipsave){window.__pipsave.forEach(function(x){if(x[1]===null)x[0].removeAttribute('style');else x[0].setAttribute('style',x[1])});window.__pipsave=null}
 try{var pl=document.getElementById('movie_player')||document.querySelector('.html5-video-player');if(pl&&pl.setPlaybackQualityRange&&window.__pipq){window.__pipq=0;pl.setPlaybackQualityRange('tiny','highres')}}catch(e){}
 window.dispatchEvent(new Event('resize'))})();void 0"""
         try { cur?.session?.loadUri("javascript:" + Uri.encode(if (on) onJs else offJs)) } catch (_: Throwable) {}
     }
+    // ---- floating window buttons: back 10 s, play/pause, forward 10 s ----
+    private var pipUserPaused = false
+    private var pipRecv: android.content.BroadcastReceiver? = null
+    private val PIP_ACT = "com.mobileaistudio.app.PIP"
+    private fun pipActions(): List<android.app.RemoteAction> {
+        fun act(code: Int, icon: Int, title: String): android.app.RemoteAction {
+            val pi = android.app.PendingIntent.getBroadcast(this, code, android.content.Intent(PIP_ACT).setPackage(packageName).putExtra("c", code),
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+            return android.app.RemoteAction(android.graphics.drawable.Icon.createWithResource(this, icon), title, title, pi)
+        }
+        return listOf(act(1, android.R.drawable.ic_media_rew, "Back 10 seconds"),
+            act(2, if (pipUserPaused) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause, if (pipUserPaused) "Play" else "Pause"),
+            act(3, android.R.drawable.ic_media_ff, "Forward 10 seconds"))
+    }
+    private fun pipParams() = android.app.PictureInPictureParams.Builder().setAspectRatio(pipRatio()).setActions(pipActions()).build()
+    private fun pipListen() {
+        if (pipRecv != null) return
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context?, i: android.content.Intent?) {
+                val v = "(function(){var v=document.querySelector('video.__pipvid')||document.querySelector('video');if(!v)return;"
+                val code = i?.getIntExtra("c", 0) ?: 0
+                val js = when (code) {
+                    1 -> v + "v.currentTime=Math.max(0,v.currentTime-10)})();void 0"
+                    3 -> v + "v.currentTime=Math.min(v.duration||1e9,v.currentTime+10)})();void 0"
+                    2 -> { pipUserPaused = !pipUserPaused
+                        if (pipUserPaused) v + "window.__pipwant=false;window.__pipuser=1;try{v.pause()}catch(e){}window.__pipuser=0})();void 0"
+                        else v + "window.__pipwant=true;try{v.play()}catch(e){}})();void 0" }
+                    else -> return
+                }
+                runJs(cur?.session, js)
+                if (code == 2) try { setPictureInPictureParams(pipParams()) } catch (_: Throwable) {}
+            }
+        }
+        pipRecv = r
+        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(r, android.content.IntentFilter(PIP_ACT), android.content.Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(r, android.content.IntentFilter(PIP_ACT))
+    }
+    private fun pipUnlisten() { try { pipRecv?.let { unregisterReceiver(it) } } catch (_: Throwable) {}; pipRecv = null; pipUserPaused = false }
     /** Tall videos (YouTube Shorts, Reels, TikTok) get a tall floating window. */
     private fun pipRatio(): android.util.Rational {
         val u = (cur?.url ?: "").lowercase()
@@ -379,8 +417,8 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         if ((fs || cur?.playing == true) && android.os.Build.VERSION.SDK_INT >= 26) try {
-            pipping = true
-            enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(pipRatio()).build())
+            pipping = true; pipUserPaused = false; pipListen()
+            enterPictureInPictureMode(pipParams())
         } catch (_: Throwable) {}
     }
     private fun popTop(): Boolean {
@@ -770,7 +808,7 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
             override fun onPlay(session: GeckoSession, mediaSession: MediaSession) { t.playing = true; runOnUiThread { if (t === cur) watchYt(t) } }
             override fun onPause(session: GeckoSession, mediaSession: MediaSession) {
                 // in the floating window nobody can press pause, so a pause there is the page or the phone getting in the way: press play again at once
-                if ((pipKeep || pipping) && t === cur) { main.postDelayed({ try { mediaSession.play() } catch (_: Throwable) {} }, 150); return }
+                if ((pipKeep || pipping) && t === cur && !pipUserPaused) { main.postDelayed({ try { mediaSession.play() } catch (_: Throwable) {} }, 150); return }
                 t.playing = false
             }
             override fun onStop(session: GeckoSession, mediaSession: MediaSession) { t.playing = false }
@@ -1348,7 +1386,7 @@ t('webgl');t('webgl2');document.getElementById('o').textContent=o;</script></bod
         }
     }
 
-    override fun onDestroy() { tabs.forEach { try { it.session.close() } catch (_: Throwable) {} }; super.onDestroy() }
+    override fun onDestroy() { pipUnlisten(); tabs.forEach { try { it.session.close() } catch (_: Throwable) {} }; super.onDestroy() }
 }
 
 /** One on-screen button of the controller. rot is set for the four arrow buttons (drawn as vector triangles). */
