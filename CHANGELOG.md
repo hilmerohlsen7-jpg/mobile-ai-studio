@@ -2,6 +2,10 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-17 (g)
+- Browser: floating window - press the back or forward button twice quickly to go to the previous / next video or song (Android gives those buttons no long press). One press still skips 10 seconds.
+- Browser: music.youtube.com floating window shows the album cover (updates with each song) instead of a black screen.
+
 ## 2026-12-17 (f)
 - Browser: the floating video window has buttons: back 10 seconds, play/pause, forward 10 seconds.
 

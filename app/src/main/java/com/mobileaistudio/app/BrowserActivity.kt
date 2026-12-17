@@ -343,7 +343,7 @@ class BrowserActivity : Activity() {
         if (!pipKeep) return
         if (nativePip != null) { main.postDelayed({ keepPlaying() }, 1000); return }
         keepAwake()
-        if (++keepTick % 4 == 0) try { (pipSession ?: cur?.session)?.loadUri("javascript:" + Uri.encode("(function(){var v=[].slice.call(document.querySelectorAll('video'));v.forEach(function(x){if(x.paused&&!x.ended&&x.readyState>2&&window.__pipwant!==false){window.__pc=(window.__pc||0)+1;if(window.__pc>=2){window.__pc=0;try{x.play()}catch(e){}}}else window.__pc=0})})();void 0")) } catch (_: Throwable) {}
+        if (++keepTick % 4 == 0) try { (pipSession ?: cur?.session)?.loadUri("javascript:" + Uri.encode("(function(){var v=[].slice.call(document.querySelectorAll('video'));v.forEach(function(x){if(window.__pipArt)window.__pipArt();if(x.paused&&!x.ended&&x.readyState>2&&window.__pipwant!==false){window.__pc=(window.__pc||0)+1;if(window.__pc>=2){window.__pc=0;try{x.play()}catch(e){}}}else window.__pc=0})})();void 0")) } catch (_: Throwable) {}
         main.postDelayed({ keepPlaying() }, 500)
     }
     /** Floating window for any site: the page's own video is stretched over the whole window, everything else hidden, and the page is told it is still visible so it does not pause. */
@@ -359,12 +359,14 @@ var vs=[].slice.call(document.querySelectorAll('video')).sort(function(a,b){retu
 window.__pipon=1;
 if(!window.__pipsave){window.__pipsave=[];var e=v.parentElement;while(e&&e!==document.documentElement){window.__pipsave.push([e,e.getAttribute('style')]);['transform','contain','filter','will-change','perspective','overflow','clip-path','backdrop-filter'].forEach(function(k){e.style.setProperty(k,k=='overflow'?'visible':k=='will-change'?'auto':'none','important')});e=e.parentElement}}
 var st=document.getElementById('__pipcss');if(!st){st=document.createElement('style');st.id='__pipcss';document.documentElement.appendChild(st)}
-st.textContent='html,body{background:#000!important;overflow:hidden!important}body *{visibility:hidden!important}video.__pipvid{visibility:visible!important;position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important;z-index:2147483647!important;object-fit:contain!important;background:#000!important}';
-v.classList.add('__pipvid');
+st.textContent='#__pipart{position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:2147483647}#__pipart,#__pipart img{visibility:visible!important}#__pipart img{width:100%;height:100%;object-fit:contain}html,body{background:#000!important;overflow:hidden!important}body *{visibility:hidden!important}video.__pipvid{visibility:visible!important;position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important;z-index:2147483647!important;object-fit:contain!important;background:#000!important}';
+window.__pipArt=function(){try{if(location.host.indexOf('music.youtube')<0)return;var art='';var md=navigator.mediaSession&&navigator.mediaSession.metadata;if(md&&md.artwork&&md.artwork.length)art=md.artwork[md.artwork.length-1].src;if(!art){var im=document.querySelector('ytmusic-player-bar img#img')||document.querySelector('ytmusic-player-bar img')||document.querySelector('.thumbnail-image-wrapper img');if(im)art=im.src}if(!art)return;art=art.replace(/=w\d+-h\d+.*/,'=w800-h800');var d=document.getElementById('__pipart');if(!d){d=document.createElement('div');d.id='__pipart';d.innerHTML='<img>';document.body.appendChild(d)}var i=d.firstChild;if(i.getAttribute('data-s')!==art){i.setAttribute('data-s',art);i.src=art}document.getElementById('__pipcss').setAttribute('data-art','1')}catch(e){}};
+window.__pipArt();
+if(!document.getElementById('__pipart'))v.classList.add('__pipvid');
 if(!v.__pipl){v.__pipl=1;v.addEventListener('pause',function(){if(window.__pipon&&window.__pipwant!==false&&!v.ended)setTimeout(function(){try{v.play()}catch(e){}},0)})}
 try{var pl=document.getElementById('movie_player')||document.querySelector('.html5-video-player');if(pl&&pl.setPlaybackQualityRange&&!window.__pipq){window.__pipq=1;pl.setPlaybackQualityRange('tiny','medium')}}catch(e){}
 })();void 0"""
-        val offJs = """(function(){window.__pipon=0;window.__pipwant=true;var st=document.getElementById('__pipcss');if(st)st.remove();
+        val offJs = """(function(){window.__pipon=0;window.__pipwant=true;var pa=document.getElementById('__pipart');if(pa)pa.remove();var st=document.getElementById('__pipcss');if(st)st.remove();
 [].slice.call(document.querySelectorAll('video.__pipvid')).forEach(function(v){v.classList.remove('__pipvid')});
 if(window.__pipsave){window.__pipsave.forEach(function(x){if(x[1]===null)x[0].removeAttribute('style');else x[0].setAttribute('style',x[1])});window.__pipsave=null}
 try{var pl=document.getElementById('movie_player')||document.querySelector('.html5-video-player');if(pl&&pl.setPlaybackQualityRange&&window.__pipq){window.__pipq=0;pl.setPlaybackQualityRange('tiny','highres')}}catch(e){}
@@ -386,12 +388,27 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
             act(3, android.R.drawable.ic_media_ff, "Forward 10 seconds"))
     }
     private fun pipParams() = android.app.PictureInPictureParams.Builder().setAspectRatio(pipRatio()).setActions(pipActions()).build()
+    private var curMs: MediaSession? = null
+    private var lastBack = 0L
+    private var lastFwd = 0L
+    /** Double press on the floating window's skip buttons (Android gives them no long press): next / previous video or song. */
+    private fun pipSkipTrack(next: Boolean) {
+        pipUserPaused = false
+        val m = curMs
+        if (m != null) { try { if (next) m.nextTrack() else m.previousTrack() } catch (_: Throwable) {}; main.postDelayed({ pipScroll(true) }, 1800); return }
+        val sel = if (next) "'.next-button','.ytp-next-button','[aria-label=\"Next video\"]','[aria-label=\"Next\"]','button[title^=Next]'" else "'.previous-button','.ytp-prev-button','[aria-label=\"Previous video\"]','[aria-label=\"Previous\"]','button[title^=Previous]'"
+        runJs(cur?.session, "(function(){window.__pipwant=true;var l=[" + sel + "];for(var i=0;i<l.length;i++){var b=document.querySelector(l[i]);if(b){b.click();return}}" + (if (next) "" else "var v=document.querySelector('video');if(v)v.currentTime=0") + "})();void 0")
+        main.postDelayed({ pipScroll(true) }, 1800)
+    }
     private fun pipListen() {
         if (pipRecv != null) return
         val r = object : android.content.BroadcastReceiver() {
             override fun onReceive(c: android.content.Context?, i: android.content.Intent?) {
                 val v = "(function(){var v=document.querySelector('video.__pipvid')||document.querySelector('video');if(!v)return;"
-                val code = i?.getIntExtra("c", 0) ?: 0
+                var code = i?.getIntExtra("c", 0) ?: 0
+                val now = System.currentTimeMillis()
+                if (code == 1) { if (now - lastBack < 700) { lastBack = 0; pipSkipTrack(false); return } else lastBack = now }
+                if (code == 3) { if (now - lastFwd < 700) { lastFwd = 0; pipSkipTrack(true); return } else lastFwd = now }
                 val js = when (code) {
                     1 -> v + "v.currentTime=Math.max(0,v.currentTime-10)})();void 0"
                     3 -> v + "v.currentTime=Math.min(v.duration||1e9,v.currentTime+10)})();void 0"
@@ -805,8 +822,9 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
             override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) { runOnUiThread { if (t === cur || !fullScreen) { geckoFs = fullScreen; if (!(pipping && !fullScreen)) setFs(fullScreen) } } }
         }
         s.mediaSessionDelegate = object : MediaSession.Delegate {
-            override fun onPlay(session: GeckoSession, mediaSession: MediaSession) { t.playing = true; runOnUiThread { if (t === cur) watchYt(t) } }
+            override fun onPlay(session: GeckoSession, mediaSession: MediaSession) { t.playing = true; curMs = mediaSession; runOnUiThread { if (t === cur) watchYt(t) } }
             override fun onPause(session: GeckoSession, mediaSession: MediaSession) {
+                curMs = mediaSession
                 // in the floating window nobody can press pause, so a pause there is the page or the phone getting in the way: press play again at once
                 if ((pipKeep || pipping) && t === cur && !pipUserPaused) { main.postDelayed({ try { mediaSession.play() } catch (_: Throwable) {} }, 150); return }
                 t.playing = false
