@@ -234,6 +234,10 @@ class FxPages(private val a: BrowserActivity, private val fx: Fx) {
             fx.row(b, "Delete browsing data on quit", if (bool("doq", false)) "On" else "Off") { deleteOnQuit() }
             fx.divider(b)
             fx.header(b, "Advanced")
+            fx.row(b, "Picture-in-picture", "Floating video window: open the phone's settings for it") {
+                try { a.startActivity(Intent("android.settings.PICTURE_IN_PICTURE_SETTINGS").setData(android.net.Uri.parse("package:" + a.packageName))) }
+                catch (e: Throwable) { try { a.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(android.net.Uri.parse("package:" + a.packageName))) } catch (e2: Throwable) { fx.toast("Open your phone's Settings, Apps, Special access, Picture-in-picture.") } }
+            }
             fx.row(b, "Extensions") { extensions() }
             fx.row(b, "Open links in apps", openAppsName()) { openLinks() }
             fx.row(b, "Download Settings") { downloadSettings() }

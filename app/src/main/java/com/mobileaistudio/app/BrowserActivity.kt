@@ -343,6 +343,7 @@ class BrowserActivity : Activity() {
         if (!pipKeep) return
         if (nativePip != null) { main.postDelayed({ keepPlaying() }, 1000); return }
         keepAwake()
+        if (keepTick % 2 == 0) try { (pipSession ?: cur?.session)?.loadUri("javascript:" + Uri.encode("if(window.__pipon&&window.__pipArt)window.__pipArt();void 0")) } catch (_: Throwable) {}
         if (++keepTick % 4 == 0) try { (pipSession ?: cur?.session)?.loadUri("javascript:" + Uri.encode("(function(){var v=[].slice.call(document.querySelectorAll('video'));v.forEach(function(x){if(window.__pipArt)window.__pipArt();if(x.paused&&!x.ended&&x.readyState>2&&window.__pipwant!==false){window.__pc=(window.__pc||0)+1;if(window.__pc>=2){window.__pc=0;try{x.play()}catch(e){}}}else window.__pc=0})})();void 0")) } catch (_: Throwable) {}
         main.postDelayed({ keepPlaying() }, 500)
     }
@@ -360,7 +361,24 @@ window.__pipon=1;
 if(!window.__pipsave){window.__pipsave=[];var e=v.parentElement;while(e&&e!==document.documentElement){window.__pipsave.push([e,e.getAttribute('style')]);['transform','contain','filter','will-change','perspective','overflow','clip-path','backdrop-filter'].forEach(function(k){e.style.setProperty(k,k=='overflow'?'visible':k=='will-change'?'auto':'none','important')});e=e.parentElement}}
 var st=document.getElementById('__pipcss');if(!st){st=document.createElement('style');st.id='__pipcss';document.documentElement.appendChild(st)}
 st.textContent='#__pipart{position:fixed;left:0;top:0;right:0;bottom:0;background:#000;z-index:2147483647}#__pipart,#__pipart img{visibility:visible!important}#__pipart img{width:100%;height:100%;object-fit:contain}html,body{background:#000!important;overflow:hidden!important}body *{visibility:hidden!important}video.__pipvid{visibility:visible!important;position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;transform:none!important;z-index:2147483647!important;object-fit:contain!important;background:#000!important}';
-window.__pipArt=function(){try{if(location.host.indexOf('music.youtube')<0)return;var art='';var md=navigator.mediaSession&&navigator.mediaSession.metadata;if(md&&md.artwork&&md.artwork.length)art=md.artwork[md.artwork.length-1].src;if(!art){var im=document.querySelector('ytmusic-player-bar img#img')||document.querySelector('ytmusic-player-bar img')||document.querySelector('.thumbnail-image-wrapper img');if(im)art=im.src}if(!art)return;art=art.replace(/=w\d+-h\d+.*/,'=w800-h800');var d=document.getElementById('__pipart');if(!d){d=document.createElement('div');d.id='__pipart';d.innerHTML='<img>';document.body.appendChild(d)}var i=d.firstChild;if(i.getAttribute('data-s')!==art){i.setAttribute('data-s',art);i.src=art}document.getElementById('__pipcss').setAttribute('data-art','1')}catch(e){}};
+window.__pipArt=function(){try{if(location.host.indexOf('music.youtube')<0)return;
+var sv=document.querySelector('ytmusic-player #song-video'),si=document.querySelector('ytmusic-player #song-image');
+var vis=function(e){return !!e&&e.offsetParent!==null&&getComputedStyle(e).display!=='none'};
+var videoMode=vis(sv)&&!vis(si);
+var d=document.getElementById('__pipart');
+var vv=document.querySelector('video');
+if(videoMode){if(d)d.remove();if(vv)vv.classList.add('__pipvid');return}
+if(vv)vv.classList.remove('__pipvid');
+var c=[];var md=navigator.mediaSession&&navigator.mediaSession.metadata;
+if(md&&md.artwork)for(var k=md.artwork.length-1;k>=0;k--)c.push(md.artwork[k].src);
+['ytmusic-player-bar img#img','ytmusic-player-bar img','#song-image img','ytmusic-player img#img','ytmusic-player img'].forEach(function(q){var e=document.querySelector(q);if(e&&e.src&&e.src.indexOf('http')==0)c.push(e.src)});
+var og=document.querySelector('meta[property="og:image"]');if(og&&og.content)c.push(og.content);
+try{var id=new URL(location.href).searchParams.get('v');if(id)c.push('https://i.ytimg.com/vi/'+id+'/hqdefault.jpg')}catch(e){}
+c=c.filter(function(x){return x&&x.indexOf('data:')!==0}).map(function(x){return x.replace(/=w\d+-h\d+.*/,'=w800-h800')});
+if(!c.length)return;
+if(!d){d=document.createElement('div');d.id='__pipart';d.innerHTML='<img>';document.body.appendChild(d);d.firstChild.onerror=function(){var n=(+this.getAttribute('data-n')||0)+1;var l=(window.__pipc||[]);if(n<l.length){this.setAttribute('data-n',n);this.src=l[n]}}}
+var im=d.firstChild;if(im.getAttribute('data-first')!==c[0]||!im.src){im.setAttribute('data-first',c[0]);im.setAttribute('data-n',0);window.__pipc=c;im.src=c[0]}
+}catch(e){}};
 window.__pipArt();
 if(!document.getElementById('__pipart'))v.classList.add('__pipvid');
 if(!v.__pipl){v.__pipl=1;v.addEventListener('pause',function(){if(window.__pipon&&window.__pipwant!==false&&!v.ended)setTimeout(function(){try{v.play()}catch(e){}},0)})}
@@ -394,11 +412,18 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
     /** Double press on the floating window's skip buttons (Android gives them no long press): next / previous video or song. */
     private fun pipSkipTrack(next: Boolean) {
         pipUserPaused = false
+        val music = (cur?.url ?: "").contains("music.youtube.com")
         val m = curMs
-        if (m != null) { try { if (next) m.nextTrack() else m.previousTrack() } catch (_: Throwable) {}; main.postDelayed({ pipScroll(true) }, 1800); return }
-        val sel = if (next) "'.next-button','.ytp-next-button','[aria-label=\"Next video\"]','[aria-label=\"Next\"]','button[title^=Next]'" else "'.previous-button','.ytp-prev-button','[aria-label=\"Previous video\"]','[aria-label=\"Previous\"]','button[title^=Previous]'"
-        runJs(cur?.session, "(function(){window.__pipwant=true;var l=[" + sel + "];for(var i=0;i<l.length;i++){var b=document.querySelector(l[i]);if(b){b.click();return}}" + (if (next) "" else "var v=document.querySelector('video');if(v)v.currentTime=0") + "})();void 0")
-        main.postDelayed({ pipScroll(true) }, 1800)
+        if (music && m != null) { try { if (next) m.nextTrack() else m.previousTrack() } catch (_: Throwable) {} }
+        else {
+            // buttons first; for a plain video "next" is the first suggested video and "previous" is the page before
+            val sel = if (next) "'.next-button','.ytp-next-button','[aria-label=\"Next video\"]','[aria-label=\"Next\"]','button[title^=Next]'" else "'.previous-button','.ytp-prev-button','[aria-label=\"Previous video\"]','[aria-label=\"Previous\"]','button[title^=Previous]'"
+            val tail = if (next) "var q=document.querySelectorAll('ytm-compact-video-renderer a[href*=\"/watch\"],ytm-video-with-context-renderer a[href*=\"/watch\"],ytd-compact-video-renderer a[href*=\"/watch\"],ytm-item-section-renderer a[href*=\"/watch\"]');for(var j=0;j<q.length;j++){if(q[j].href&&q[j].href!==location.href){q[j].click();return}}if(window.__pipnext)return;"
+                else "if(v&&v.currentTime>5){v.currentTime=0;return}history.back();"
+            runJs(cur?.session, "(function(){window.__pipwant=true;var v=document.querySelector('video');var l=[" + sel + "];for(var i=0;i<l.length;i++){var b=document.querySelector(l[i]);if(b&&b.offsetParent!==null){b.click();return}}" + tail + "})();void 0")
+            if (m != null && next) main.postDelayed({ if (curMs === m) try { m.nextTrack() } catch (_: Throwable) {} }, 1200)
+        }
+        main.postDelayed({ pipScroll(true) }, 1800); main.postDelayed({ pipScroll(true) }, 3500)
     }
     private fun pipListen() {
         if (pipRecv != null) return

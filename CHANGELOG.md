@@ -2,6 +2,11 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-18
+- Browser: floating window double press now works on normal YouTube videos too (next = the button, or the first suggested video; previous = restart if past 5 seconds, otherwise the page before).
+- Browser: music.youtube.com cover art is found from more places (and falls back to the song's picture), is checked twice as often, and the real video is shown when the song is in video mode.
+- Browser: Settings has a Picture-in-picture entry that opens the phone's setting for it. (Android's own gear on the floating window itself cannot be removed by an app.)
+
 ## 2026-12-17 (g)
 - Browser: floating window - press the back or forward button twice quickly to go to the previous / next video or song (Android gives those buttons no long press). One press still skips 10 seconds.
 - Browser: music.youtube.com floating window shows the album cover (updates with each song) instead of a black screen.
