@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-21
+- Browser: music.youtube.com floating window draws the song's cover itself (the picture comes straight from the page's media information), so it can no longer be hidden by the page. Music videos still show the video.
+
 ## 2026-12-18
 - Browser: floating window double press now works on normal YouTube videos too (next = the button, or the first suggested video; previous = restart if past 5 seconds, otherwise the page before).
 - Browser: music.youtube.com cover art is found from more places (and falls back to the song's picture), is checked twice as often, and the real video is shown when the song is in video mode.

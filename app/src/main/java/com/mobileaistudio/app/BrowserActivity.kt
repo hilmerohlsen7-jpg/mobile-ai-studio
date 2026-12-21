@@ -221,8 +221,8 @@ class BrowserActivity : Activity() {
     private var geckoFs = false
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        if (!isInPictureInPictureMode) { pipping = false; pipKeep = false; pipUnlisten(); if (nativePip != null) endNative() else if (pipSession != null) endEmbed() else pipScroll(false); setFs(geckoFs) }
-        else { topBar.visibility = View.GONE; navBar?.visibility = View.GONE; handle.visibility = View.GONE; if (!startEmbed()) { pipScroll(true); main.postDelayed({ if (pipKeep) pipScroll(true) }, 700); main.postDelayed({ if (pipKeep) pipScroll(true) }, 2000) }; pipKeep = true; keepPlaying() }
+        if (!isInPictureInPictureMode) { pipping = false; pipKeep = false; pipUnlisten(); hideArt(); if (nativePip != null) endNative() else if (pipSession != null) endEmbed() else pipScroll(false); setFs(geckoFs) }
+        else { topBar.visibility = View.GONE; navBar?.visibility = View.GONE; handle.visibility = View.GONE; if (!startEmbed()) { pipScroll(true); main.postDelayed({ if (pipKeep) { pipScroll(true); showArt() } }, 700); main.postDelayed({ if (pipKeep) pipScroll(true) }, 2000) }; pipKeep = true; keepPlaying() }
     }
     private var pipKeep = false
     private val USE_EMBED = false   // YouTube answers error 152-4 to its embed player in this browser
@@ -342,7 +342,7 @@ class BrowserActivity : Activity() {
     private fun keepPlaying() {
         if (!pipKeep) return
         if (nativePip != null) { main.postDelayed({ keepPlaying() }, 1000); return }
-        keepAwake()
+        keepAwake(); showArt()
         if (keepTick % 2 == 0) try { (pipSession ?: cur?.session)?.loadUri("javascript:" + Uri.encode("if(window.__pipon&&window.__pipArt)window.__pipArt();void 0")) } catch (_: Throwable) {}
         if (++keepTick % 4 == 0) try { (pipSession ?: cur?.session)?.loadUri("javascript:" + Uri.encode("(function(){var v=[].slice.call(document.querySelectorAll('video'));v.forEach(function(x){if(window.__pipArt)window.__pipArt();if(x.paused&&!x.ended&&x.readyState>2&&window.__pipwant!==false){window.__pc=(window.__pc||0)+1;if(window.__pc>=2){window.__pc=0;try{x.play()}catch(e){}}}else window.__pc=0})})();void 0")) } catch (_: Throwable) {}
         main.postDelayed({ keepPlaying() }, 500)
@@ -365,6 +365,7 @@ window.__pipArt=function(){try{if(location.host.indexOf('music.youtube')<0)retur
 var sv=document.querySelector('ytmusic-player #song-video'),si=document.querySelector('ytmusic-player #song-image');
 var vis=function(e){return !!e&&e.offsetParent!==null&&getComputedStyle(e).display!=='none'};
 var videoMode=vis(sv)&&!vis(si);
+if(window.__pipvm!==videoMode){window.__pipvm=videoMode;var ot=document.title;document.title='~~V|'+(videoMode?1:0);setTimeout(function(){if(document.title.indexOf('~~V|')==0)document.title=ot},120)}
 var d=document.getElementById('__pipart');
 var vv=document.querySelector('video');
 if(videoMode){if(d)d.remove();if(vv)vv.classList.add('__pipvid');return}
@@ -407,6 +408,21 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
     }
     private fun pipParams() = android.app.PictureInPictureParams.Builder().setAspectRatio(pipRatio()).setActions(pipActions()).build()
     private var curMs: MediaSession? = null
+    private var artBmp: android.graphics.Bitmap? = null
+    private var artView: ImageView? = null
+    private var pipVideoMode = false
+    /** Music floating window: the song's cover drawn by the app itself over the page (nothing in the page can hide it). */
+    private fun showArt() {
+        val on = (pipKeep || pipping || isInPictureInPictureMode) && (cur?.url ?: "").contains("music.youtube.com") && !pipVideoMode && artBmp != null
+        if (!on) { hideArt(); return }
+        var v = artView
+        if (v == null) {
+            v = ImageView(this); v.setBackgroundColor(Color.BLACK); v.scaleType = ImageView.ScaleType.FIT_CENTER; artView = v
+            frame.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        if (v.getTag() !== artBmp) { v.setImageBitmap(artBmp); v.setTag(artBmp) }
+    }
+    private fun hideArt() { artView?.let { frame.removeView(it) }; artView = null; pipVideoMode = false }
     private var lastBack = 0L
     private var lastFwd = 0L
     /** Double press on the floating window's skip buttons (Android gives them no long press): next / previous video or song. */
@@ -838,7 +854,7 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
             override fun onProgressChange(session: GeckoSession, p: Int) { if (t === cur) runOnUiThread { prog.progress = p; prog.visibility = if (p in 1..99) View.VISIBLE else View.GONE } }
         }
         s.contentDelegate = object : GeckoSession.ContentDelegate {
-            override fun onTitleChange(session: GeckoSession, title: String?) { if (title != null && title.startsWith("~~T|")) { val c = timeCb; timeCb = null; title.substring(4).toDoubleOrNull()?.let { x -> runOnUiThread { c?.invoke(x) } }; return }; t.title = title ?: ""; if (t.url.startsWith("http") && !t.priv) addHistory(t.url, t.title) }
+            override fun onTitleChange(session: GeckoSession, title: String?) { if (title != null && title.startsWith("~~V|")) { pipVideoMode = title.endsWith("1"); runOnUiThread { showArt() }; return }; if (title != null && title.startsWith("~~T|")) { val c = timeCb; timeCb = null; title.substring(4).toDoubleOrNull()?.let { x -> runOnUiThread { c?.invoke(x) } }; return }; t.title = title ?: ""; if (t.url.startsWith("http") && !t.priv) addHistory(t.url, t.title) }
             override fun onExternalResponse(session: GeckoSession, resp: WebResponse) { download(resp.uri) }
             override fun onCloseRequest(session: GeckoSession) { runOnUiThread { closeTab(t) } }
             // Android (or the phone's battery saver) can kill the page's process while the browser is in the background: that is the black screen. Open the page again.
@@ -848,6 +864,9 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
         }
         s.mediaSessionDelegate = object : MediaSession.Delegate {
             override fun onPlay(session: GeckoSession, mediaSession: MediaSession) { t.playing = true; curMs = mediaSession; runOnUiThread { if (t === cur) watchYt(t) } }
+            override fun onMetadata(session: GeckoSession, mediaSession: MediaSession, meta: MediaSession.Metadata) {
+                try { meta.artwork?.getBitmap(600)?.accept({ b -> if (b != null) runOnUiThread { artBmp = b; showArt() } }, { }) } catch (_: Throwable) {}
+            }
             override fun onPause(session: GeckoSession, mediaSession: MediaSession) {
                 curMs = mediaSession
                 // in the floating window nobody can press pause, so a pause there is the page or the phone getting in the way: press play again at once
