@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-21 (b)
+- Browser: music floating window is square (1:1) while it shows the cover, and goes back to wide when a music video plays.
+
 ## 2026-12-21
 - Browser: music.youtube.com floating window draws the song's cover itself (the picture comes straight from the page's media information), so it can no longer be hidden by the page. Music videos still show the video.
 

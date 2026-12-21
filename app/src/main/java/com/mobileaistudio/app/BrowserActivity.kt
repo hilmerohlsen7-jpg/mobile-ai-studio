@@ -419,9 +419,11 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
         if (v == null) {
             v = ImageView(this); v.setBackgroundColor(Color.BLACK); v.scaleType = ImageView.ScaleType.FIT_CENTER; artView = v
             frame.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            pipResize()
         }
         if (v.getTag() !== artBmp) { v.setImageBitmap(artBmp); v.setTag(artBmp) }
     }
+    private fun pipResize() { if (isInPictureInPictureMode && android.os.Build.VERSION.SDK_INT >= 26) try { setPictureInPictureParams(pipParams()) } catch (_: Throwable) {} }
     private fun hideArt() { artView?.let { frame.removeView(it) }; artView = null; pipVideoMode = false }
     private var lastBack = 0L
     private var lastFwd = 0L
@@ -470,6 +472,7 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
     /** Tall videos (YouTube Shorts, Reels, TikTok) get a tall floating window. */
     private fun pipRatio(): android.util.Rational {
         val u = (cur?.url ?: "").lowercase()
+        if (u.contains("music.youtube.com")) return if (!pipVideoMode && artBmp != null) android.util.Rational(1, 1) else android.util.Rational(16, 9)
         return if (u.contains("/shorts/") || u.contains("/reel/") || u.contains("/reels/") || u.contains("tiktok.com")) android.util.Rational(9, 16) else android.util.Rational(16, 9)
     }
     override fun onUserLeaveHint() {
@@ -854,7 +857,7 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
             override fun onProgressChange(session: GeckoSession, p: Int) { if (t === cur) runOnUiThread { prog.progress = p; prog.visibility = if (p in 1..99) View.VISIBLE else View.GONE } }
         }
         s.contentDelegate = object : GeckoSession.ContentDelegate {
-            override fun onTitleChange(session: GeckoSession, title: String?) { if (title != null && title.startsWith("~~V|")) { pipVideoMode = title.endsWith("1"); runOnUiThread { showArt() }; return }; if (title != null && title.startsWith("~~T|")) { val c = timeCb; timeCb = null; title.substring(4).toDoubleOrNull()?.let { x -> runOnUiThread { c?.invoke(x) } }; return }; t.title = title ?: ""; if (t.url.startsWith("http") && !t.priv) addHistory(t.url, t.title) }
+            override fun onTitleChange(session: GeckoSession, title: String?) { if (title != null && title.startsWith("~~V|")) { pipVideoMode = title.endsWith("1"); runOnUiThread { showArt(); pipResize() }; return }; if (title != null && title.startsWith("~~T|")) { val c = timeCb; timeCb = null; title.substring(4).toDoubleOrNull()?.let { x -> runOnUiThread { c?.invoke(x) } }; return }; t.title = title ?: ""; if (t.url.startsWith("http") && !t.priv) addHistory(t.url, t.title) }
             override fun onExternalResponse(session: GeckoSession, resp: WebResponse) { download(resp.uri) }
             override fun onCloseRequest(session: GeckoSession) { runOnUiThread { closeTab(t) } }
             // Android (or the phone's battery saver) can kill the page's process while the browser is in the background: that is the black screen. Open the page again.
