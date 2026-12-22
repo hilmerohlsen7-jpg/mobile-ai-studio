@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-22
+- Browser: media notification. While a video or song plays in the browser, a notification shows its title, artist and cover with previous, play/pause and next buttons (also on the lock screen). Music keeps playing with the screen off.
+
 ## 2026-12-21 (b)
 - Browser: music floating window is square (1:1) while it shows the cover, and goes back to wide when a music video plays.
 

@@ -408,6 +408,32 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
     }
     private fun pipParams() = android.app.PictureInPictureParams.Builder().setAspectRatio(pipRatio()).setActions(pipActions()).build()
     private var curMs: MediaSession? = null
+    private var mediaRecv: android.content.BroadcastReceiver? = null
+    /** Keeps the media notification (title, cover, previous / play-pause / next) in step with what the page plays. */
+    private fun mediaNow(t: Tab, playing: Boolean) {
+        if (t !== cur || t.priv) return
+        MediaNotif.playing = playing
+        if (MediaNotif.title.isBlank()) MediaNotif.title = t.title
+        if (!MediaNotif.active) { if (!playing) return; MediaNotif.start(this) } else MediaNotif.post(this)
+        if (mediaRecv == null) {
+            val r = object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: android.content.Context?, i: android.content.Intent?) {
+                    when (i?.getIntExtra("c", 0)) {
+                        1 -> pipSkipTrack(false)
+                        3 -> pipSkipTrack(true)
+                        2 -> {
+                            val m = curMs
+                            if (MediaNotif.playing) { pipUserPaused = true; try { m?.pause() } catch (_: Throwable) {}; if (m == null) runJs(cur?.session, "(function(){var v=document.querySelector('video');if(v)v.pause()})();void 0") }
+                            else { pipUserPaused = false; try { m?.play() } catch (_: Throwable) {}; if (m == null) runJs(cur?.session, "(function(){var v=document.querySelector('video');if(v)v.play()})();void 0") }
+                        }
+                    }
+                }
+            }
+            mediaRecv = r
+            if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(r, android.content.IntentFilter(MediaNotif.ACT), android.content.Context.RECEIVER_NOT_EXPORTED)
+            else registerReceiver(r, android.content.IntentFilter(MediaNotif.ACT))
+        }
+    }
     private var artBmp: android.graphics.Bitmap? = null
     private var artView: ImageView? = null
     private var pipVideoMode = false
@@ -441,7 +467,7 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
             runJs(cur?.session, "(function(){window.__pipwant=true;var v=document.querySelector('video');var l=[" + sel + "];for(var i=0;i<l.length;i++){var b=document.querySelector(l[i]);if(b&&b.offsetParent!==null){b.click();return}}" + tail + "})();void 0")
             if (m != null && next) main.postDelayed({ if (curMs === m) try { m.nextTrack() } catch (_: Throwable) {} }, 1200)
         }
-        main.postDelayed({ pipScroll(true) }, 1800); main.postDelayed({ pipScroll(true) }, 3500)
+        if (pipKeep) { main.postDelayed({ if (pipKeep) pipScroll(true) }, 1800); main.postDelayed({ if (pipKeep) pipScroll(true) }, 3500) }
     }
     private fun pipListen() {
         if (pipRecv != null) return
@@ -866,17 +892,18 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
             override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) { runOnUiThread { if (t === cur || !fullScreen) { geckoFs = fullScreen; if (!(pipping && !fullScreen)) setFs(fullScreen) } } }
         }
         s.mediaSessionDelegate = object : MediaSession.Delegate {
-            override fun onPlay(session: GeckoSession, mediaSession: MediaSession) { t.playing = true; curMs = mediaSession; runOnUiThread { if (t === cur) watchYt(t) } }
+            override fun onPlay(session: GeckoSession, mediaSession: MediaSession) { t.playing = true; curMs = mediaSession; if (t === cur) runOnUiThread { mediaNow(t, true) }; runOnUiThread { if (t === cur) watchYt(t) } }
             override fun onMetadata(session: GeckoSession, mediaSession: MediaSession, meta: MediaSession.Metadata) {
-                try { meta.artwork?.getBitmap(600)?.accept({ b -> if (b != null) runOnUiThread { artBmp = b; showArt() } }, { }) } catch (_: Throwable) {}
+                runOnUiThread { MediaNotif.title = meta.title ?: ""; MediaNotif.artist = meta.artist ?: ""; MediaNotif.post(this@BrowserActivity) }
+                try { meta.artwork?.getBitmap(600)?.accept({ b -> if (b != null) runOnUiThread { artBmp = b; showArt(); MediaNotif.art = b; MediaNotif.post(this@BrowserActivity) } }, { }) } catch (_: Throwable) {}
             }
             override fun onPause(session: GeckoSession, mediaSession: MediaSession) {
                 curMs = mediaSession
                 // in the floating window nobody can press pause, so a pause there is the page or the phone getting in the way: press play again at once
                 if ((pipKeep || pipping) && t === cur && !pipUserPaused) { main.postDelayed({ try { mediaSession.play() } catch (_: Throwable) {} }, 150); return }
-                t.playing = false
+                t.playing = false; runOnUiThread { mediaNow(t, false) }
             }
-            override fun onStop(session: GeckoSession, mediaSession: MediaSession) { t.playing = false }
+            override fun onStop(session: GeckoSession, mediaSession: MediaSession) { t.playing = false; runOnUiThread { mediaNow(t, false) } }
         }
         s.open(rt)
         applyDesktop(t)
@@ -1451,7 +1478,7 @@ t('webgl');t('webgl2');document.getElementById('o').textContent=o;</script></bod
         }
     }
 
-    override fun onDestroy() { pipUnlisten(); tabs.forEach { try { it.session.close() } catch (_: Throwable) {} }; super.onDestroy() }
+    override fun onDestroy() { pipUnlisten(); try { mediaRecv?.let { unregisterReceiver(it) } } catch (_: Throwable) {}; mediaRecv = null; MediaNotif.stop(this); tabs.forEach { try { it.session.close() } catch (_: Throwable) {} }; super.onDestroy() }
 }
 
 /** One on-screen button of the controller. rot is set for the four arrow buttons (drawn as vector triangles). */
