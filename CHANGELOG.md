@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-23 (b)
+- Browser: play/pause from the lock screen, notification shade and top bubble now also pauses/plays the page's players directly, not only through the page's media-session, and the button changes at once.
+
 ## 2026-12-23
 - Browser: media notification is now a real phone media player, like Spotify's: the phone draws its own music card with cover, seek bar you can drag, time, previous/play/pause/next, on the lock screen, in the notification shade and in the top island.
 

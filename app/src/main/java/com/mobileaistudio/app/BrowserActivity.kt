@@ -415,8 +415,17 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
         when (if (c == 2) (if (MediaNotif.playing) 5 else 4) else c) {
             1 -> pipSkipTrack(false)
             3 -> pipSkipTrack(true)
-            5 -> { pipUserPaused = true; try { m?.pause() } catch (_: Throwable) {}; if (m == null) runJs(cur?.session, "(function(){var v=document.querySelector('video');if(v)v.pause()})();void 0") }
-            4 -> { pipUserPaused = false; try { m?.play() } catch (_: Throwable) {}; if (m == null) runJs(cur?.session, "(function(){var v=document.querySelector('video');if(v)v.play()})();void 0") }
+            5 -> {
+                pipUserPaused = true; MediaNotif.playing = false; MediaNotif.post(this)
+                try { m?.pause() } catch (_: Throwable) {}
+                // also pause the page's players directly, in case the page ignores the media-session pause
+                runJs(cur?.session, "(function(){window.__pipwant=false;window.__pipuser=1;[].slice.call(document.querySelectorAll('video,audio')).forEach(function(v){try{v.pause()}catch(e){}});window.__pipuser=0})();void 0")
+            }
+            4 -> {
+                pipUserPaused = false; MediaNotif.playing = true; MediaNotif.post(this)
+                try { m?.play() } catch (_: Throwable) {}
+                runJs(cur?.session, "(function(){window.__pipwant=true;[].slice.call(document.querySelectorAll('video,audio')).forEach(function(v){if(v.paused&&!v.ended&&v.readyState>0)try{v.play()}catch(e){}})})();void 0")
+            }
             6 -> { MediaNotif.pos = v; try { m?.seekTo(v / 1000.0, false) } catch (_: Throwable) { runJs(cur?.session, "(function(){var x=document.querySelector('video');if(x)x.currentTime=" + (v / 1000.0) + "})();void 0") }; MediaNotif.post(this) }
         }
     }
