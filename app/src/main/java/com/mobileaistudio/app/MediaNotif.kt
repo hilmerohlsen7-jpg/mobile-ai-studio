@@ -22,6 +22,40 @@ object MediaNotif {
     var art: Bitmap? = null
     var playing = false
     var active = false
+    var dur = 0L      // milliseconds, 0 when unknown (live)
+    var pos = 0L
+    var rate = 1f
+    var onCmd: ((Int, Long) -> Unit)? = null
+    private var session: android.media.session.MediaSession? = null
+
+    /** The system media session: this is what makes the phone draw its proper music card (cover, seek bar, lock screen, top island). */
+    private fun sess(c: Context): android.media.session.MediaSession {
+        session?.let { return it }
+        val s = android.media.session.MediaSession(c.applicationContext, "MobileAIStudio")
+        s.setCallback(object : android.media.session.MediaSession.Callback() {
+            override fun onPlay() { onCmd?.invoke(4, 0) }
+            override fun onPause() { onCmd?.invoke(5, 0) }
+            override fun onSkipToNext() { onCmd?.invoke(3, 0) }
+            override fun onSkipToPrevious() { onCmd?.invoke(1, 0) }
+            override fun onSeekTo(p: Long) { onCmd?.invoke(6, p) }
+        })
+        s.isActive = true
+        session = s
+        return s
+    }
+    private fun sync(c: Context): android.media.session.MediaSession {
+        val s = sess(c)
+        val md = android.media.MediaMetadata.Builder().putString(android.media.MediaMetadata.METADATA_KEY_TITLE, if (title.isBlank()) "Browser" else title)
+            .putString(android.media.MediaMetadata.METADATA_KEY_ARTIST, artist)
+            .putLong(android.media.MediaMetadata.METADATA_KEY_DURATION, if (dur > 0) dur else -1L)
+        art?.let { md.putBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART, it); md.putBitmap(android.media.MediaMetadata.METADATA_KEY_ART, it) }
+        s.setMetadata(md.build())
+        val acts = android.media.session.PlaybackState.ACTION_PLAY or android.media.session.PlaybackState.ACTION_PAUSE or android.media.session.PlaybackState.ACTION_PLAY_PAUSE or
+            android.media.session.PlaybackState.ACTION_SKIP_TO_NEXT or android.media.session.PlaybackState.ACTION_SKIP_TO_PREVIOUS or android.media.session.PlaybackState.ACTION_SEEK_TO
+        s.setPlaybackState(android.media.session.PlaybackState.Builder().setActions(acts)
+            .setState(if (playing) android.media.session.PlaybackState.STATE_PLAYING else android.media.session.PlaybackState.STATE_PAUSED, if (dur > 0) pos else android.media.session.PlaybackState.PLAYBACK_POSITION_UNKNOWN, if (playing) rate else 0f).build())
+        return s
+    }
 
     private fun act(c: Context, code: Int, icon: Int, label: String): Notification.Action {
         val pi = PendingIntent.getBroadcast(c, 100 + code, Intent(ACT).setPackage(c.packageName).putExtra("c", code), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -42,7 +76,7 @@ object MediaNotif {
             .addAction(act(c, 1, android.R.drawable.ic_media_previous, "Previous"))
             .addAction(if (playing) act(c, 2, android.R.drawable.ic_media_pause, "Pause") else act(c, 2, android.R.drawable.ic_media_play, "Play"))
             .addAction(act(c, 3, android.R.drawable.ic_media_next, "Next"))
-            .setStyle(Notification.MediaStyle().setShowActionsInCompactView(0, 1, 2))
+            .setStyle(Notification.MediaStyle().setMediaSession(sync(c).sessionToken).setShowActionsInCompactView(0, 1, 2))
         art?.let { b.setLargeIcon(it) }
         return b.build()
     }
@@ -58,7 +92,8 @@ object MediaNotif {
     }
 
     fun stop(c: Context) {
-        active = false; playing = false; art = null; title = ""; artist = ""
+        active = false; playing = false; art = null; title = ""; artist = ""; dur = 0; pos = 0
+        try { session?.release() } catch (_: Throwable) {}; session = null
         try { c.stopService(Intent(c, MediaNotifService::class.java)) } catch (_: Throwable) {}
         try { (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(ID) } catch (_: Throwable) {}
     }

@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-23
+- Browser: media notification is now a real phone media player, like Spotify's: the phone draws its own music card with cover, seek bar you can drag, time, previous/play/pause/next, on the lock screen, in the notification shade and in the top island.
+
 ## 2026-12-22
 - Browser: media notification. While a video or song plays in the browser, a notification shows its title, artist and cover with previous, play/pause and next buttons (also on the lock screen). Music keeps playing with the screen off.
 

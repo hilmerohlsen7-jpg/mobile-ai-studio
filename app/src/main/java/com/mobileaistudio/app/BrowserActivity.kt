@@ -409,24 +409,28 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
     private fun pipParams() = android.app.PictureInPictureParams.Builder().setAspectRatio(pipRatio()).setActions(pipActions()).build()
     private var curMs: MediaSession? = null
     private var mediaRecv: android.content.BroadcastReceiver? = null
+    /** 1 previous, 2 play/pause, 3 next, 4 play, 5 pause, 6 seek (milliseconds). */
+    private fun mediaCmd(c: Int, v: Long) {
+        val m = curMs
+        when (if (c == 2) (if (MediaNotif.playing) 5 else 4) else c) {
+            1 -> pipSkipTrack(false)
+            3 -> pipSkipTrack(true)
+            5 -> { pipUserPaused = true; try { m?.pause() } catch (_: Throwable) {}; if (m == null) runJs(cur?.session, "(function(){var v=document.querySelector('video');if(v)v.pause()})();void 0") }
+            4 -> { pipUserPaused = false; try { m?.play() } catch (_: Throwable) {}; if (m == null) runJs(cur?.session, "(function(){var v=document.querySelector('video');if(v)v.play()})();void 0") }
+            6 -> { MediaNotif.pos = v; try { m?.seekTo(v / 1000.0, false) } catch (_: Throwable) { runJs(cur?.session, "(function(){var x=document.querySelector('video');if(x)x.currentTime=" + (v / 1000.0) + "})();void 0") }; MediaNotif.post(this) }
+        }
+    }
     /** Keeps the media notification (title, cover, previous / play-pause / next) in step with what the page plays. */
     private fun mediaNow(t: Tab, playing: Boolean) {
         if (t !== cur || t.priv) return
         MediaNotif.playing = playing
         if (MediaNotif.title.isBlank()) MediaNotif.title = t.title
         if (!MediaNotif.active) { if (!playing) return; MediaNotif.start(this) } else MediaNotif.post(this)
+        MediaNotif.onCmd = { c, v -> runOnUiThread { mediaCmd(c, v) } }
         if (mediaRecv == null) {
             val r = object : android.content.BroadcastReceiver() {
                 override fun onReceive(c: android.content.Context?, i: android.content.Intent?) {
-                    when (i?.getIntExtra("c", 0)) {
-                        1 -> pipSkipTrack(false)
-                        3 -> pipSkipTrack(true)
-                        2 -> {
-                            val m = curMs
-                            if (MediaNotif.playing) { pipUserPaused = true; try { m?.pause() } catch (_: Throwable) {}; if (m == null) runJs(cur?.session, "(function(){var v=document.querySelector('video');if(v)v.pause()})();void 0") }
-                            else { pipUserPaused = false; try { m?.play() } catch (_: Throwable) {}; if (m == null) runJs(cur?.session, "(function(){var v=document.querySelector('video');if(v)v.play()})();void 0") }
-                        }
-                    }
+                    mediaCmd(i?.getIntExtra("c", 0) ?: 0, 0L)
                 }
             }
             mediaRecv = r
@@ -893,6 +897,13 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
         }
         s.mediaSessionDelegate = object : MediaSession.Delegate {
             override fun onPlay(session: GeckoSession, mediaSession: MediaSession) { t.playing = true; curMs = mediaSession; if (t === cur) runOnUiThread { mediaNow(t, true) }; runOnUiThread { if (t === cur) watchYt(t) } }
+            override fun onPositionState(session: GeckoSession, mediaSession: MediaSession, state: MediaSession.PositionState) {
+                runOnUiThread { if (t === cur) {
+                    MediaNotif.dur = if (state.duration.isFinite() && state.duration > 0) (state.duration * 1000).toLong() else 0L
+                    MediaNotif.pos = if (state.position.isFinite()) (state.position * 1000).toLong() else 0L
+                    MediaNotif.rate = if (state.playbackRate > 0) state.playbackRate.toFloat() else 1f
+                    MediaNotif.post(this@BrowserActivity) } }
+            }
             override fun onMetadata(session: GeckoSession, mediaSession: MediaSession, meta: MediaSession.Metadata) {
                 runOnUiThread { MediaNotif.title = meta.title ?: ""; MediaNotif.artist = meta.artist ?: ""; MediaNotif.post(this@BrowserActivity) }
                 try { meta.artwork?.getBitmap(600)?.accept({ b -> if (b != null) runOnUiThread { artBmp = b; showArt(); MediaNotif.art = b; MediaNotif.post(this@BrowserActivity) } }, { }) } catch (_: Throwable) {}
