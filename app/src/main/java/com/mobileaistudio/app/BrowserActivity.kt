@@ -516,6 +516,8 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
     }
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
+        // YouTube Music has the media notification and lock-screen controls instead of a floating window
+        if ((cur?.url ?: "").contains("music.youtube.com")) return
         if ((fs || cur?.playing == true) && android.os.Build.VERSION.SDK_INT >= 26) try {
             pipping = true; pipUserPaused = false; pipListen()
             enterPictureInPictureMode(pipParams())

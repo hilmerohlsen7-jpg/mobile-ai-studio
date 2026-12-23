@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-24
+- Browser: no floating window on music.youtube.com any more (the media notification does the job). Other sites still use it.
+
 ## 2026-12-23 (b)
 - Browser: play/pause from the lock screen, notification shade and top bubble now also pauses/plays the page's players directly, not only through the page's media-session, and the button changes at once.
 
