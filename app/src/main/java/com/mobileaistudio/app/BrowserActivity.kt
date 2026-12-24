@@ -909,6 +909,19 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
             }
             override fun onCanGoBack(session: GeckoSession, can: Boolean) { t.back = can }
             override fun onCanGoForward(session: GeckoSession, can: Boolean) { t.fwd = can }
+            // Sites that only work properly as a desktop page (Spotify's player has no usable seek bar in the mobile layout)
+            override fun onLoadRequest(session: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest): GeckoResult<AllowOrDeny>? {
+                if (request.target != GeckoSession.NavigationDelegate.TARGET_WINDOW_CURRENT) return null
+                val u = Uri.parse(request.uri)
+                if (u.scheme != "http" && u.scheme != "https") return null
+                val h = (u.host ?: "").lowercase()
+                val want = prefs.getBoolean("desktop", false) || h == "open.spotify.com" || h.endsWith(".spotify.com")
+                val mode = if (want) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+                if (session.settings.userAgentMode == mode) return null
+                session.settings.userAgentMode = mode
+                main.post { try { session.loadUri(request.uri) } catch (_: Throwable) {} }
+                return GeckoResult.fromValue(AllowOrDeny.DENY)
+            }
             override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession>? {
                 val nt = mkSession(t.priv); tabs.add(nt); runOnUiThread { select(nt) }
                 return GeckoResult.fromValue(nt.session)
