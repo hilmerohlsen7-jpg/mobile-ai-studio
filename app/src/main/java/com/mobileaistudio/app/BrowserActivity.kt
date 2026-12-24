@@ -409,6 +409,15 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
     private fun pipParams() = android.app.PictureInPictureParams.Builder().setAspectRatio(pipRatio()).setActions(pipActions()).build()
     private var curMs: MediaSession? = null
     private var mediaRecv: android.content.BroadcastReceiver? = null
+    private var posAt = 0L
+    private var polling = false
+    /** If the page does not report how far the song is, read it from the player ourselves so the seek bar has a length. */
+    private fun mediaPoll() {
+        if (!MediaNotif.active) { polling = false; return }
+        if (MediaNotif.playing && System.currentTimeMillis() - posAt > 6000)
+            runJs(cur?.session, "(function(){var m=[].slice.call(document.querySelectorAll('audio,video')).filter(function(x){return x.duration>0&&isFinite(x.duration)}).sort(function(a,b){return (a.paused?1:0)-(b.paused?1:0)||b.duration-a.duration})[0];if(!m)return;var o=document.title;document.title='~~P|'+m.currentTime+'|'+m.duration+'|'+m.playbackRate;setTimeout(function(){if(document.title.indexOf('~~P|')==0)document.title=o},120)})();void 0")
+        main.postDelayed({ mediaPoll() }, 3000)
+    }
     /** 1 previous, 2 play/pause, 3 next, 4 play, 5 pause, 6 seek (milliseconds). */
     private fun mediaCmd(c: Int, v: Long) {
         val m = curMs
@@ -426,7 +435,12 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
                 try { m?.play() } catch (_: Throwable) {}
                 runJs(cur?.session, "(function(){window.__pipwant=true;[].slice.call(document.querySelectorAll('video,audio')).forEach(function(v){if(v.paused&&!v.ended&&v.readyState>0)try{v.play()}catch(e){}})})();void 0")
             }
-            6 -> { MediaNotif.pos = v; try { m?.seekTo(v / 1000.0, false) } catch (_: Throwable) { runJs(cur?.session, "(function(){var x=document.querySelector('video');if(x)x.currentTime=" + (v / 1000.0) + "})();void 0") }; MediaNotif.post(this) }
+            6 -> {
+                MediaNotif.pos = v; posAt = System.currentTimeMillis(); MediaNotif.post(this)
+                try { m?.seekTo(v / 1000.0, false) } catch (_: Throwable) {}
+                // also set the time on the page's player directly
+                runJs(cur?.session, "(function(){var l=[].slice.call(document.querySelectorAll('audio,video')).filter(function(x){return x.duration>0&&isFinite(x.duration)}).sort(function(a,b){return (a.paused?1:0)-(b.paused?1:0)||b.duration-a.duration});if(l[0])l[0].currentTime=" + (v / 1000.0) + "})();void 0")
+            }
         }
     }
     /** Keeps the media notification (title, cover, previous / play-pause / next) in step with what the page plays. */
@@ -436,6 +450,7 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
         if (MediaNotif.title.isBlank()) MediaNotif.title = t.title
         if (!MediaNotif.active) { if (!playing) return; MediaNotif.start(this) } else MediaNotif.post(this)
         MediaNotif.onCmd = { c, v -> runOnUiThread { mediaCmd(c, v) } }
+        if (!polling) { polling = true; main.postDelayed({ mediaPoll() }, 3000) }
         if (mediaRecv == null) {
             val r = object : android.content.BroadcastReceiver() {
                 override fun onReceive(c: android.content.Context?, i: android.content.Intent?) {
@@ -903,7 +918,7 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
             override fun onProgressChange(session: GeckoSession, p: Int) { if (t === cur) runOnUiThread { prog.progress = p; prog.visibility = if (p in 1..99) View.VISIBLE else View.GONE } }
         }
         s.contentDelegate = object : GeckoSession.ContentDelegate {
-            override fun onTitleChange(session: GeckoSession, title: String?) { if (title != null && title.startsWith("~~V|")) { pipVideoMode = title.endsWith("1"); runOnUiThread { showArt(); pipResize() }; return }; if (title != null && title.startsWith("~~T|")) { val c = timeCb; timeCb = null; title.substring(4).toDoubleOrNull()?.let { x -> runOnUiThread { c?.invoke(x) } }; return }; t.title = title ?: ""; if (t.url.startsWith("http") && !t.priv) addHistory(t.url, t.title) }
+            override fun onTitleChange(session: GeckoSession, title: String?) { if (title != null && title.startsWith("~~P|")) { val p = title.split("|"); if (p.size >= 4) runOnUiThread { posAt = System.currentTimeMillis(); MediaNotif.pos = ((p[1].toDoubleOrNull() ?: 0.0) * 1000).toLong(); MediaNotif.dur = ((p[2].toDoubleOrNull() ?: 0.0) * 1000).toLong(); MediaNotif.rate = (p[3].toFloatOrNull() ?: 1f).takeIf { it > 0 } ?: 1f; MediaNotif.post(this@BrowserActivity) }; return }; if (title != null && title.startsWith("~~V|")) { pipVideoMode = title.endsWith("1"); runOnUiThread { showArt(); pipResize() }; return }; if (title != null && title.startsWith("~~T|")) { val c = timeCb; timeCb = null; title.substring(4).toDoubleOrNull()?.let { x -> runOnUiThread { c?.invoke(x) } }; return }; t.title = title ?: ""; if (t.url.startsWith("http") && !t.priv) addHistory(t.url, t.title) }
             override fun onExternalResponse(session: GeckoSession, resp: WebResponse) { download(resp.uri) }
             override fun onCloseRequest(session: GeckoSession) { runOnUiThread { closeTab(t) } }
             // Android (or the phone's battery saver) can kill the page's process while the browser is in the background: that is the black screen. Open the page again.
@@ -915,6 +930,7 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
             override fun onPlay(session: GeckoSession, mediaSession: MediaSession) { t.playing = true; curMs = mediaSession; if (t === cur) runOnUiThread { mediaNow(t, true) }; runOnUiThread { if (t === cur) watchYt(t) } }
             override fun onPositionState(session: GeckoSession, mediaSession: MediaSession, state: MediaSession.PositionState) {
                 runOnUiThread { if (t === cur) {
+                    posAt = System.currentTimeMillis()
                     MediaNotif.dur = if (state.duration.isFinite() && state.duration > 0) (state.duration * 1000).toLong() else 0L
                     MediaNotif.pos = if (state.position.isFinite()) (state.position * 1000).toLong() else 0L
                     MediaNotif.rate = if (state.playbackRate > 0) state.playbackRate.toFloat() else 1f

@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-24 (c)
+- Browser: seeking from the media notification / lock screen now also sets the time on the page's player directly, and the song length and position are read from the player when the website does not report them, so the seek bar always has a length.
+
 ## 2026-12-24 (b)
 - Browser: DRM-protected sites (Spotify web player, streaming sites) are now allowed to use the phone's protected-content support in normal tabs. Not in private tabs. Spotify may also need Desktop site turned on.
 
