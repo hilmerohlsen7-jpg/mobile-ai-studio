@@ -882,6 +882,11 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
     private fun mkSession(priv: Boolean = false): Tab {
         val s = if (priv) GeckoSession(GeckoSessionSettings.Builder().usePrivateMode(true).build()) else GeckoSession()
         val t = Tab(s); t.priv = priv
+        // DRM (Widevine) for Spotify, Netflix and the like: allowed in normal tabs; private tabs keep it off
+        s.permissionDelegate = object : GeckoSession.PermissionDelegate {
+            override fun onContentPermissionRequest(session: GeckoSession, perm: GeckoSession.PermissionDelegate.ContentPermission): GeckoResult<Int>? =
+                if (perm.permission == GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS && !priv) GeckoResult.fromValue(GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW) else null
+        }
         s.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onLocationChange(session: GeckoSession, url: String?, perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>, hasUserGesture: Boolean) {
                 t.url = url ?: ""; if (t.url.startsWith("http")) t.home = false

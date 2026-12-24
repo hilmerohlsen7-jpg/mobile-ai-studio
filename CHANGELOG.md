@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-24 (b)
+- Browser: DRM-protected sites (Spotify web player, streaming sites) are now allowed to use the phone's protected-content support in normal tabs. Not in private tabs. Spotify may also need Desktop site turned on.
+
 ## 2026-12-24
 - Browser: no floating window on music.youtube.com any more (the media notification does the job). Other sites still use it.
 
