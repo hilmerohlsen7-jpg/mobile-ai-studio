@@ -917,8 +917,9 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
                 val h = (u.host ?: "").lowercase()
                 val want = prefs.getBoolean("desktop", false) || h == "open.spotify.com" || h.endsWith(".spotify.com")
                 val mode = if (want) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
-                if (session.settings.userAgentMode == mode) return null
+                if (session.settings.userAgentMode == mode && session.settings.viewportMode == (if (want) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE)) return null
                 session.settings.userAgentMode = mode
+                session.settings.viewportMode = if (want) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
                 main.post { try { session.loadUri(request.uri) } catch (_: Throwable) {} }
                 return GeckoResult.fromValue(AllowOrDeny.DENY)
             }
@@ -1511,6 +1512,7 @@ t('webgl');t('webgl2');document.getElementById('o').textContent=o;</script></bod
     private fun applyDesktop(t: Tab) {
         val d = prefs.getBoolean("desktop", false)
         t.session.settings.userAgentMode = if (d) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+        t.session.settings.viewportMode = if (d) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
         t.session.settings.viewportMode = if (d) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
     }
     internal fun toggleDesktop() {

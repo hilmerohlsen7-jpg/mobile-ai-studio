@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-24 (e)
+- Browser: Desktop site (and Spotify's player) now also uses the desktop page width, so the page fits the screen instead of being cut off at the right.
+
 ## 2026-12-24 (d)
 - Browser: Spotify's web player (open.spotify.com) always opens as a desktop page, so its seek slider can be dragged. Other sites follow the Desktop site setting as before.
 
