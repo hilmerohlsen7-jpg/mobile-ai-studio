@@ -410,6 +410,27 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
     private var curMs: MediaSession? = null
     private var mediaRecv: android.content.BroadcastReceiver? = null
     private var posAt = 0L
+    private var spLoopOn = false
+    /** Spotify's mobile page cannot be scrubbed by touch in this browser, so a small script makes its progress bar draggable (tap or drag sets the song position). */
+    private fun spotifyLoop() {
+        if (!(cur?.url ?: "").contains("open.spotify.com")) { spLoopOn = false; return }
+        runJs(cur?.session, SP_JS)
+        main.postDelayed({ spotifyLoop() }, 3000)
+    }
+    private val SP_JS = """(function(){if(window.__spk)return;window.__spk=1;
+var SEL='[data-testid="progress-bar"],[data-testid="playback-progressbar"],[role="progressbar"],[role="slider"],input[type=range]';
+function media(){var l=[].slice.call(document.querySelectorAll('audio,video')).filter(function(x){return x.duration>0&&isFinite(x.duration)}).sort(function(a,b){return (a.paused?1:0)-(b.paused?1:0)||b.duration-a.duration});return l[0]}
+function bar(x,y){var l=document.querySelectorAll(SEL);for(var i=0;i<l.length;i++){var e=l[i];if(e.closest('[data-testid*="volume"],[aria-label*="olume"]'))continue;var r=e.getBoundingClientRect();
+ var p=e.parentElement;if(p){var q=p.getBoundingClientRect();if(q.width>=r.width&&q.height<=70&&q.width<=window.innerWidth+2)r=q}
+ if(r.width<120||r.height>70)continue;
+ if(x>=r.left-8&&x<=r.right+8&&y>=r.top-26&&y<=r.bottom+26)return r}return null}
+var rect=null;
+function seek(x){var m=media();if(!m||!rect)return;var f=Math.max(0,Math.min(1,(x-rect.left)/rect.width));try{m.currentTime=f*m.duration}catch(e){}}
+function stop(e){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation()}
+document.addEventListener('touchstart',function(e){var t=e.touches[0];var r=bar(t.clientX,t.clientY);if(!r)return;rect=r;seek(t.clientX);stop(e)},{capture:true,passive:false});
+document.addEventListener('touchmove',function(e){if(!rect)return;seek(e.touches[0].clientX);stop(e)},{capture:true,passive:false});
+['touchend','touchcancel'].forEach(function(n){document.addEventListener(n,function(e){if(!rect)return;rect=null;stop(e)},{capture:true,passive:false})});
+})();void 0"""
     private var polling = false
     /** If the page does not report how far the song is, read it from the player ourselves so the seek bar has a length. */
     private fun mediaPoll() {
@@ -904,18 +925,18 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
         }
         s.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onLocationChange(session: GeckoSession, url: String?, perms: MutableList<GeckoSession.PermissionDelegate.ContentPermission>, hasUserGesture: Boolean) {
+                if (url != null && url.contains("open.spotify.com") && !spLoopOn) { spLoopOn = true; main.postDelayed({ spotifyLoop() }, 1500) }
                 t.url = url ?: ""; if (t.url.startsWith("http")) t.home = false
                 if (t === cur) runOnUiThread { if (!urlBox.hasFocus()) urlBox.setText(if (t.home) "" else t.url); applyHome() }
             }
             override fun onCanGoBack(session: GeckoSession, can: Boolean) { t.back = can }
             override fun onCanGoForward(session: GeckoSession, can: Boolean) { t.fwd = can }
-            // Sites that only work properly as a desktop page (Spotify's player has no usable seek bar in the mobile layout)
-            override fun onLoadRequest(session: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest): GeckoResult<AllowOrDeny>? {
+                    override fun onLoadRequest(session: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest): GeckoResult<AllowOrDeny>? {
                 if (request.target != GeckoSession.NavigationDelegate.TARGET_WINDOW_CURRENT) return null
                 val u = Uri.parse(request.uri)
                 if (u.scheme != "http" && u.scheme != "https") return null
                 val h = (u.host ?: "").lowercase()
-                val want = prefs.getBoolean("desktop", false) || h == "open.spotify.com" || h.endsWith(".spotify.com")
+                val want = prefs.getBoolean("desktop", false)
                 val mode = if (want) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
                 if (session.settings.userAgentMode == mode && session.settings.viewportMode == (if (want) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE)) return null
                 session.settings.userAgentMode = mode

@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-24 (f)
+- Browser: Spotify's web player is back to the mobile layout, with a small script that makes its progress bar draggable (touch the bar to jump, drag to scrub). Spotify is no longer forced to desktop mode.
+
 ## 2026-12-24 (e)
 - Browser: Desktop site (and Spotify's player) now also uses the desktop page width, so the page fits the screen instead of being cut off at the right.
 
