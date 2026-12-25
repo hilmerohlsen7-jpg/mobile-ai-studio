@@ -429,7 +429,23 @@ function seek(x){var m=media();if(!m||!rect)return;var f=Math.max(0,Math.min(1,(
 function stop(e){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation()}
 document.addEventListener('touchstart',function(e){var t=e.touches[0];var r=bar(t.clientX,t.clientY);if(!r)return;rect=r;seek(t.clientX);stop(e)},{capture:true,passive:false});
 document.addEventListener('touchmove',function(e){if(!rect)return;seek(e.touches[0].clientX);stop(e)},{capture:true,passive:false});
-['touchend','touchcancel'].forEach(function(n){document.addEventListener(n,function(e){if(!rect)return;rect=null;stop(e)},{capture:true,passive:false})});
+['touchend','touchcancel'].forEach(function(n){document.addEventListener(n,function(e){if(window.__spPrevPending){window.__spPrevPending=0;stop(e);if(n=='touchend')window.__spPrev();return}if(!rect)return;rect=null;stop(e)},{capture:true,passive:false})});
+// ---- remembers what played, so Previous works even where Spotify does not allow it ----
+var H=[];try{H=JSON.parse(localStorage.getItem('__sph')||'[]')}catch(e){}
+function nowTrack(){var md=navigator.mediaSession&&navigator.mediaSession.metadata;if(!md||!md.title)return null;
+ var a=document.querySelector('[data-testid="now-playing-widget"] a[href*="/track/"]')||document.querySelector('a[data-testid="context-item-link"][href*="/track/"]')||document.querySelector('[data-testid="now-playing-bar"] a[href*="/track/"]')||document.querySelector('a[href*="/track/"]');
+ return {t:md.title,a:md.artist||'',u:a?a.href:''}}
+function save(){try{localStorage.setItem('__sph',JSON.stringify(H))}catch(e){}}
+setInterval(function(){var n=nowTrack();if(!n)return;var l=H[H.length-1];if(!l||l.t!==n.t||l.a!==n.a){H.push(n);if(H.length>80)H.shift();save()}else if(l&&!l.u&&n.u){l.u=n.u;save()}},1500);
+window.__spPrev=function(){var b=document.querySelector('[data-testid="control-button-skip-back"]');
+ if(b&&!b.disabled&&b.getAttribute('aria-disabled')!=='true'){b.click();return}
+ var m=media();if(m&&m.currentTime>4){m.currentTime=0;return}
+ var n=nowTrack();while(H.length&&n&&H[H.length-1].t===n.t&&H[H.length-1].a===n.a)H.pop();
+ var p=H.pop();save();if(!p){if(m)m.currentTime=0;return}
+ try{sessionStorage.setItem('__spplay','1')}catch(e){}
+ location.href=p.u||('https://open.spotify.com/search/'+encodeURIComponent(p.t+' '+p.a))};
+document.addEventListener('touchstart',function(e){var sb=document.querySelector('[data-testid="control-button-skip-back"]');if(!sb)return;if(!(sb.disabled||sb.getAttribute('aria-disabled')==='true'))return;var t=e.touches[0],q=sb.getBoundingClientRect();if(t.clientX>=q.left-8&&t.clientX<=q.right+8&&t.clientY>=q.top-8&&t.clientY<=q.bottom+8){window.__spPrevPending=1;stop(e)}},{capture:true,passive:false});
+try{if(sessionStorage.getItem('__spplay')){var tr=0,iv=setInterval(function(){var pb=document.querySelector('[data-testid="play-button"]');if(pb){pb.click();sessionStorage.removeItem('__spplay');clearInterval(iv)}if(++tr>40)clearInterval(iv)},500)}}catch(e){}
 })();void 0"""
     private var polling = false
     /** If the page does not report how far the song is, read it from the player ourselves so the seek bar has a length. */
@@ -513,7 +529,7 @@ document.addEventListener('touchmove',function(e){if(!rect)return;seek(e.touches
             val sel = if (next) "'.next-button','.ytp-next-button','[aria-label=\"Next video\"]','[aria-label=\"Next\"]','button[title^=Next]'" else "'.previous-button','.ytp-prev-button','[aria-label=\"Previous video\"]','[aria-label=\"Previous\"]','button[title^=Previous]'"
             val tail = if (next) "var q=document.querySelectorAll('ytm-compact-video-renderer a[href*=\"/watch\"],ytm-video-with-context-renderer a[href*=\"/watch\"],ytd-compact-video-renderer a[href*=\"/watch\"],ytm-item-section-renderer a[href*=\"/watch\"]');for(var j=0;j<q.length;j++){if(q[j].href&&q[j].href!==location.href){q[j].click();return}}if(window.__pipnext)return;"
                 else "if(v&&v.currentTime>5){v.currentTime=0;return}history.back();"
-            runJs(cur?.session, "(function(){window.__pipwant=true;var v=document.querySelector('video');var l=[" + sel + "];for(var i=0;i<l.length;i++){var b=document.querySelector(l[i]);if(b&&b.offsetParent!==null){b.click();return}}" + tail + "})();void 0")
+            runJs(cur?.session, "(function(){window.__pipwant=true;" + (if (!next) "if(window.__spPrev){window.__spPrev();return}" else "") + "var v=document.querySelector('video');var l=[" + sel + "];for(var i=0;i<l.length;i++){var b=document.querySelector(l[i]);if(b&&b.offsetParent!==null){b.click();return}}" + tail + "})();void 0")
             if (m != null && next) main.postDelayed({ if (curMs === m) try { m.nextTrack() } catch (_: Throwable) {} }, 1200)
         }
         if (pipKeep) { main.postDelayed({ if (pipKeep) pipScroll(true) }, 1800); main.postDelayed({ if (pipKeep) pipScroll(true) }, 3500) }
