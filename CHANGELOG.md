@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-26
+- Browser: Spotify web remembers the songs you played. Previous (the page's greyed button, or the media card's Previous) restarts the song if you are past 4 seconds, otherwise goes back to the song before it and starts it. Works on free accounts, where Spotify itself does not allow going back.
+
 ## 2026-12-24 (f)
 - Browser: Spotify's web player is back to the mobile layout, with a small script that makes its progress bar draggable (touch the bar to jump, drag to scrub). Spotify is no longer forced to desktop mode.
 
