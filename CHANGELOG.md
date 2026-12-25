@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-27
+- Browser: removed the Spotify-specific helpers (draggable progress bar, remembered Previous). Spotify's page is left as it is; protected-content playback stays allowed. To be revisited later.
+
 ## 2026-12-26
 - Browser: Spotify web remembers the songs you played. Previous (the page's greyed button, or the media card's Previous) restarts the song if you are past 4 seconds, otherwise goes back to the song before it and starts it. Works on free accounts, where Spotify itself does not allow going back.
 
