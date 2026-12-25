@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-25
+- Browser: Spotify seek helper now shows a short message (temporary, for finding why the slider does not move) and asks the media system to seek if the page's player ignores the jump.
+
 ## 2026-12-24 (f)
 - Browser: Spotify's web player is back to the mobile layout, with a small script that makes its progress bar draggable (touch the bar to jump, drag to scrub). Spotify is no longer forced to desktop mode.
 
