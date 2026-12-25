@@ -424,14 +424,12 @@ function bar(x,y){var l=document.querySelectorAll(SEL);for(var i=0;i<l.length;i+
  var p=e.parentElement;if(p){var q=p.getBoundingClientRect();if(q.width>=r.width&&q.height<=70&&q.width<=window.innerWidth+2)r=q}
  if(r.width<120||r.height>70)continue;
  if(x>=r.left-8&&x<=r.right+8&&y>=r.top-26&&y<=r.bottom+26)return r}return null}
-var rect=null,tgt=0,lastMiss=0;
-function rpt(m){var o=document.title;document.title='~~S|'+m;setTimeout(function(){if(document.title.indexOf('~~S|')==0)document.title=o},150)}
-setTimeout(function(){rpt('inj|bars='+document.querySelectorAll(SEL).length+'|media='+document.querySelectorAll('audio,video').length)},1500);
-function seek(x){var m=media();if(!m||!rect)return;var f=Math.max(0,Math.min(1,(x-rect.left)/rect.width));tgt=f*m.duration;try{m.currentTime=tgt}catch(e){}}
+var rect=null;
+function seek(x){var m=media();if(!m||!rect)return;var f=Math.max(0,Math.min(1,(x-rect.left)/rect.width));try{m.currentTime=f*m.duration}catch(e){}}
 function stop(e){e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation()}
-document.addEventListener('touchstart',function(e){var t=e.touches[0];var r=bar(t.clientX,t.clientY);if(!r){var n=Date.now();if(t.clientY>innerHeight*0.45&&n-lastMiss>6000){lastMiss=n;var el=document.elementFromPoint(t.clientX,t.clientY),d='';for(var k=0;el&&k<4;k++,el=el.parentElement)d+=el.tagName+'.'+(el.getAttribute('data-testid')||el.getAttribute('role')||String(el.className).slice(0,24))+'>';rpt('miss|'+Math.round(t.clientX)+','+Math.round(t.clientY)+'|'+d)}return}rect=r;seek(t.clientX);stop(e)},{capture:true,passive:false});
+document.addEventListener('touchstart',function(e){var t=e.touches[0];var r=bar(t.clientX,t.clientY);if(!r)return;rect=r;seek(t.clientX);stop(e)},{capture:true,passive:false});
 document.addEventListener('touchmove',function(e){if(!rect)return;seek(e.touches[0].clientX);stop(e)},{capture:true,passive:false});
-['touchend','touchcancel'].forEach(function(n){document.addEventListener(n,function(e){if(!rect)return;rect=null;stop(e);setTimeout(function(){var m=media();if(!m){rpt('seek|nomedia');return}var se=m.seekable&&m.seekable.length?m.seekable.end(m.seekable.length-1):-1;rpt('seek|'+tgt.toFixed(1)+'|'+m.currentTime.toFixed(1)+'|'+se.toFixed(0)+'|'+(m.paused?'paused':'playing')+'|rs'+m.readyState)},700)},{capture:true,passive:false})});
+['touchend','touchcancel'].forEach(function(n){document.addEventListener(n,function(e){if(!rect)return;rect=null;stop(e)},{capture:true,passive:false})});
 })();void 0"""
     private var polling = false
     /** If the page does not report how far the song is, read it from the player ourselves so the seek bar has a length. */
@@ -955,8 +953,7 @@ document.addEventListener('touchmove',function(e){if(!rect)return;seek(e.touches
             override fun onProgressChange(session: GeckoSession, p: Int) { if (t === cur) runOnUiThread { prog.progress = p; prog.visibility = if (p in 1..99) View.VISIBLE else View.GONE } }
         }
         s.contentDelegate = object : GeckoSession.ContentDelegate {
-            override fun onTitleChange(session: GeckoSession, title: String?) { if (title != null && title.startsWith("~~S|")) { val msg = title.substring(4); runOnUiThread { Toast.makeText(this@BrowserActivity, "Seek helper: " + msg, Toast.LENGTH_LONG).show()
-                        val q = msg.split("|"); if (q.size >= 3 && q[0] == "seek") { val tg = q[1].toDoubleOrNull(); val cu = q[2].toDoubleOrNull(); if (tg != null && cu != null && Math.abs(tg - cu) > 2) try { curMs?.seekTo(tg, false) } catch (_: Throwable) {} } }; return }; if (title != null && title.startsWith("~~P|")) { val p = title.split("|"); if (p.size >= 4) runOnUiThread { posAt = System.currentTimeMillis(); MediaNotif.pos = ((p[1].toDoubleOrNull() ?: 0.0) * 1000).toLong(); MediaNotif.dur = ((p[2].toDoubleOrNull() ?: 0.0) * 1000).toLong(); MediaNotif.rate = (p[3].toFloatOrNull() ?: 1f).takeIf { it > 0 } ?: 1f; MediaNotif.post(this@BrowserActivity) }; return }; if (title != null && title.startsWith("~~V|")) { pipVideoMode = title.endsWith("1"); runOnUiThread { showArt(); pipResize() }; return }; if (title != null && title.startsWith("~~T|")) { val c = timeCb; timeCb = null; title.substring(4).toDoubleOrNull()?.let { x -> runOnUiThread { c?.invoke(x) } }; return }; t.title = title ?: ""; if (t.url.startsWith("http") && !t.priv) addHistory(t.url, t.title) }
+            override fun onTitleChange(session: GeckoSession, title: String?) { if (title != null && title.startsWith("~~P|")) { val p = title.split("|"); if (p.size >= 4) runOnUiThread { posAt = System.currentTimeMillis(); MediaNotif.pos = ((p[1].toDoubleOrNull() ?: 0.0) * 1000).toLong(); MediaNotif.dur = ((p[2].toDoubleOrNull() ?: 0.0) * 1000).toLong(); MediaNotif.rate = (p[3].toFloatOrNull() ?: 1f).takeIf { it > 0 } ?: 1f; MediaNotif.post(this@BrowserActivity) }; return }; if (title != null && title.startsWith("~~V|")) { pipVideoMode = title.endsWith("1"); runOnUiThread { showArt(); pipResize() }; return }; if (title != null && title.startsWith("~~T|")) { val c = timeCb; timeCb = null; title.substring(4).toDoubleOrNull()?.let { x -> runOnUiThread { c?.invoke(x) } }; return }; t.title = title ?: ""; if (t.url.startsWith("http") && !t.priv) addHistory(t.url, t.title) }
             override fun onExternalResponse(session: GeckoSession, resp: WebResponse) { download(resp.uri) }
             override fun onCloseRequest(session: GeckoSession) { runOnUiThread { closeTab(t) } }
             // Android (or the phone's battery saver) can kill the page's process while the browser is in the background: that is the black screen. Open the page again.
