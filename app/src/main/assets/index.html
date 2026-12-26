@@ -207,15 +207,16 @@ footer button.pri{border-radius:20px;padding:9px 16px}
 #launcher .lhead{width:100%;max-width:520px;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 #launcher .lhead b{font-size:1.05rem}
 #launcher .lhead button{background:none;border:1px solid var(--line);color:var(--txt);border-radius:16px;padding:6px 14px}
-#launcher .aibig{width:min(52vw,220px);height:min(52vw,220px);border-radius:50%;border:0;margin:18px 0 22px;background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--acc) 70%,#fff),var(--acc));color:var(--onacc);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:1.1rem;font-weight:600;box-shadow:0 10px 30px color-mix(in srgb,var(--acc) 35%,transparent)}
+#launcher .aibig{flex-shrink:0;aspect-ratio:1/1;width:min(52vw,220px);height:auto;border-radius:50%;border:0;margin:18px 0 22px;background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--acc) 70%,#fff),var(--acc));color:var(--onacc);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:1.1rem;font-weight:600;box-shadow:0 10px 30px color-mix(in srgb,var(--acc) 35%,transparent)}
 #launcher .aibig .vi{width:3.2rem;height:3.2rem;stroke:currentColor}
-#launcher .lgrid{width:100%;max-width:520px;display:grid;gap:12px}
+#launcher .lgrid{flex-shrink:0;width:100%;max-width:520px;display:grid;gap:12px}
 #launcher .ltile{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px 8px;color:var(--txt);display:flex;flex-direction:column;align-items:center;gap:8px;font-size:.95rem;min-height:84px;justify-content:center;text-align:center;word-break:break-word}
 #launcher .ltile .vi{width:1.8rem;height:1.8rem;color:var(--acc)}
-#launcher .ltile .lt{width:1.8rem;height:1.8rem;border-radius:50%;background:var(--acc);color:var(--onacc);display:flex;align-items:center;justify-content:center;font-weight:700}
+#launcher .ltile .lt{width:2.2rem;height:2.2rem;border-radius:50%;background:var(--acc);color:var(--onacc);display:flex;align-items:center;justify-content:center;font-weight:700}
 #launcher .ltile.off{opacity:.4}
-#launcher .ltile .lx{position:absolute;top:4px;right:4px;display:flex;gap:2px}
-#launcher .ltile .lx span{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px 7px;font-size:.8rem}
+#launcher .ltile .lt img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+#launcher .ltile .lx{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;justify-content:center}
+#launcher .ltile .lx span{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:4px 9px;font-size:.8rem;min-width:1.4em}
 #launcher .ledit{width:100%;max-width:520px;margin-top:16px;display:flex;flex-direction:column;gap:10px}
 #launcher .ledit .lrow{display:flex;gap:8px;align-items:center;justify-content:space-between}
 #launcher .ledit button{background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:10px 14px}
@@ -3775,27 +3776,39 @@ let launchEdit = false;
 function lcfg() { const L = S.settings.launcher = S.settings.launcher || {}; L.cols = L.cols || 2; L.hidden = L.hidden || {}; L.apps = L.apps || []; if (L.startHome === undefined) L.startHome = true; return L; }
 function showLauncher() { launchEdit = false; renderLauncher(); $('launcher').classList.add('open'); }
 function hideLauncher() { $('launcher').classList.remove('open'); }
-function openUrlApp(a) { try { if (hasBridge) Android.openBrowser(a.url); else window.open(a.url, '_blank'); } catch (e) { toast('Browser needs the new app version.'); } }
+function openUrlApp(a) { try { if (hasBridge && a.icon && Android.openWebApp) Android.openWebApp(a.url, a.name, !!a.hidebar, a.icon); else if (hasBridge) Android.openBrowser(a.url); else window.open(a.url, '_blank'); } catch (e) { toast('Browser needs the new app version.'); } }
+function pullWebApps() {
+  if (!hasBridge || !Android.takeWebApps) return;
+  try { const arr = JSON.parse(Android.takeWebApps() || '[]'); if (arr.length) { const L = lcfg(); arr.forEach(a => L.apps.push(a)); persist(); if ($('launcher').classList.contains('open')) renderLauncher(); } } catch (e) {}
+}
+window.addEventListener('focus', pullWebApps); document.addEventListener('visibilitychange', () => { if (!document.hidden) pullWebApps(); });
+const iconCache = {};
+function appIconUrl(a) { if (!a.icon || !hasBridge) return ''; if (!(a.icon in iconCache)) { try { iconCache[a.icon] = Android.webIcon(a.icon) || ''; } catch (e) { iconCache[a.icon] = ''; } } return iconCache[a.icon]; }
 function renderLauncher() {
+  pullWebApps();
   const L = lcfg(), root = $('launcher'); root.textContent = '';
   root.append(h('div', {class: 'lhead'}, h('b', null, 'Mobile AI Studio'),
     h('button', {onclick: () => { launchEdit = !launchEdit; renderLauncher(); }}, launchEdit ? 'Done' : 'Edit')));
   root.append(h('button', {class: 'aibig', onclick: () => { if (launchEdit) return; hideLauncher(); }}, '\u2728', h('span', null, 'AI Chat')));
   const grid = h('div', {class: 'lgrid', style: 'grid-template-columns:repeat(' + L.cols + ',1fr)'});
-  const all = LAUNCH_BUILTIN.map(b => ({key: b.id, label: b.label, run: b.run}))
+  let all = LAUNCH_BUILTIN.map(b => ({key: b.id, label: b.label, run: b.run}))
     .concat(L.apps.map((a, i) => ({key: 'app:' + a.id, app: a, i, run: () => openUrlApp(a)})));
+  const ord = L.order || [];
+  all.sort((x, y) => { const i = ord.indexOf(x.key), j = ord.indexOf(y.key); return (i < 0 ? 999 : i) - (j < 0 ? 999 : j); });
+  const keys = all.map(t => t.key);
+  const move = (k, d) => { const i = keys.indexOf(k), j = i + d; if (j < 0 || j >= keys.length) return; const [x] = keys.splice(i, 1); keys.splice(j, 0, x); L.order = keys.slice(); persist(); renderLauncher(); };
   all.forEach(t => {
     const off = !!L.hidden[t.key];
     if (off && !launchEdit) return;
     const tile = h('button', {class: 'ltile' + (off ? ' off' : ''), onclick: () => { if (launchEdit) return; t.run(); }});
-    if (t.app) { tile.append(h('div', {class: 'lt'}, (t.app.name || '?')[0].toUpperCase()), h('span', null, t.app.name)); }
-    else {
-      const m = t.label.match(/^(\S+)\s+(.*)$/); tile.append(m[1], h('span', null, m[2]));
-    }
+    if (t.app) { const u = appIconUrl(t.app); tile.append(h('div', {class: 'lt'}, u ? h('img', {src: u}) : (t.app.name || '?')[0].toUpperCase()), h('span', null, t.app.name)); }
+    else { const m = t.label.match(/^(\S+)\s+(.*)$/); tile.append(m[1], h('span', null, m[2])); }
     if (launchEdit) {
       const x = h('div', {class: 'lx'});
-      x.append(h('span', {onclick: e => { e.stopPropagation(); if (off) delete L.hidden[t.key]; else L.hidden[t.key] = true; persist(); renderLauncher(); }}, off ? 'Show' : 'Hide'));
-      if (t.app) x.append(h('span', {onclick: e => { e.stopPropagation(); L.apps.splice(t.i, 1); delete L.hidden[t.key]; persist(); renderLauncher(); }}, '\u2715'));
+      const btn = (txt, f) => h('span', {onclick: e => { e.stopPropagation(); f(); }}, txt);
+      x.append(btn('\u25C0', () => move(t.key, -1)), btn('\u25B6', () => move(t.key, 1)));
+      x.append(btn(off ? '\u{1F441}' : '\u{1F576}', () => { if (off) delete L.hidden[t.key]; else L.hidden[t.key] = true; persist(); renderLauncher(); }));
+      if (t.app) x.append(btn('\u{1F5D1}', () => { L.apps.splice(t.i, 1); delete L.hidden[t.key]; persist(); renderLauncher(); }));
       tile.append(x);
     }
     grid.append(tile);
@@ -3803,16 +3816,18 @@ function renderLauncher() {
   root.append(grid);
   if (launchEdit) {
     const ed = h('div', {class: 'ledit'});
+    ed.append(h('div', {style: 'color:var(--mute);font-size:.85rem'}, '\u25C0 \u25B6 move a button \u00B7 eye shows or hides it'));
     const cr = h('div', {class: 'lrow'}, h('span', null, 'Columns'));
     const cb = h('div', {style: 'display:flex;gap:6px'});
     [1, 2, 3, 4].forEach(n => cb.append(h('button', {class: L.cols === n ? 'sel' : '', onclick: () => { L.cols = n; persist(); renderLauncher(); }}, String(n))));
     cr.append(cb); ed.append(cr);
     ed.append(h('button', {onclick: async () => {
-      const name = await askText('Name of the app?', ''); if (!name || !name.trim()) return;
       let url = await askText('Website address (for example youtube.com)', ''); if (!url || !url.trim()) return;
       url = url.trim(); if (!/^[a-z]+:\/\//i.test(url)) url = 'https://' + url;
+      if (hasBridge && Android.makeWebApp) { Android.makeWebApp(url); return; }
+      const name = await askText('Name of the app?', ''); if (!name || !name.trim()) return;
       L.apps.push({id: Date.now().toString(36), name: name.trim(), url}); persist(); renderLauncher();
-    }}, '+ Add browser app'));
+    }}, '+ Make WebApp'));
     ed.append(h('div', {class: 'lrow'}, h('span', null, 'Open this home screen when the app starts'),
       h('button', {class: L.startHome ? 'sel' : '', onclick: () => { L.startHome = !L.startHome; persist(); renderLauncher(); }}, L.startHome ? 'On' : 'Off')));
     root.append(ed);

@@ -171,7 +171,7 @@ class FxPages(private val a: BrowserActivity, private val fx: Fx) {
         val c3 = card()
         fx.row(c3, "New tab", null, R.drawable.bt_plus, act { a.newTab("about:home") })
         fx.switchRow(c3, "Desktop site", null, bool("desktop", false)) { d.dismiss(); a.toggleDesktop() }
-        fx.row(c3, "Make this site an app on the home screen", null, R.drawable.bt_globe, act { a.showWebApp() })
+        fx.row(c3, "Make WebApp", null, R.drawable.bt_globe, act { a.showWebApp() })
         fx.row(c3, "Duck.ai (DuckDuckGo AI chat)", null, R.drawable.bt_search, act { a.go("https://duck.ai") })
         if (!a.appMode) fx.row(c3, "Hide top bar", null, R.drawable.bt_up, act { a.setBarHidden(true) })
         fx.row(c3, "Game controller (full screen)", null, R.drawable.bt_gamepad, act { a.startPad() })

@@ -2,6 +2,10 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-29
+- Home screen: the AI circle stays round in edit mode; buttons can be moved with arrows; Hide/Show and delete are now tidy icon buttons.
+- "Make WebApp" (browser menu and settings) now offers App Home Screen or Phone Home Screen. App Home Screen adds the web app (with its icon) as a button on the launcher; "+ Make WebApp" on the launcher uses the same setup.
+
 ## 2026-12-28
 - New start screen: a launcher home with a big AI Chat circle and buttons (File Manager, Browser, Downloads, Models, Projects, Settings) in a grid.
 - Edit button: choose 1-4 columns, hide or show buttons, add your own browser-app buttons (name + website), and switch the home start screen on or off.

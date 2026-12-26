@@ -145,6 +145,29 @@ class Bridge(private val activity: MainActivity, private val web: WebView) {
     fun openBrowser(url: String) { ui.post { activity.startActivity(android.content.Intent(activity, BrowserActivity::class.java).apply { if (url.isNotBlank()) data = android.net.Uri.parse(url) }) } }
 
     @JavascriptInterface
+    fun makeWebApp(url: String) { ui.post { activity.startActivity(android.content.Intent(activity, BrowserActivity::class.java).apply { data = android.net.Uri.parse(url); putExtra("makeapp", true) }) } }
+
+    @JavascriptInterface
+    fun takeWebApps(): String {
+        val sp = activity.getSharedPreferences("mai", Context.MODE_PRIVATE)
+        val v = sp.getString("wa_pending", "[]") ?: "[]"
+        if (v != "[]") sp.edit().remove("wa_pending").apply()
+        return v
+    }
+
+    @JavascriptInterface
+    fun webIcon(path: String): String = try {
+        val f = File(path); if (f.exists()) "data:image/png;base64," + android.util.Base64.encodeToString(f.readBytes(), android.util.Base64.NO_WRAP) else ""
+    } catch (e: Exception) { "" }
+
+    @JavascriptInterface
+    fun openWebApp(url: String, name: String, hideBar: Boolean, icon: String) {
+        ui.post { activity.startActivity(android.content.Intent(activity, BrowserActivity::class.java).setAction(android.content.Intent.ACTION_VIEW).setData(android.net.Uri.parse(url))
+            .putExtra("app", true).putExtra("hidebar", hideBar).putExtra("name", name).putExtra("icon", icon)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_DOCUMENT)) }
+    }
+
+    @JavascriptInterface
     fun loadState(): String {
         return try {
             synchronized(stateFile) { if (stateFile.exists()) stateFile.readText() else "" }

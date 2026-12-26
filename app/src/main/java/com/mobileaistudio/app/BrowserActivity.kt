@@ -188,6 +188,7 @@ class BrowserActivity : Activity() {
             for (i in 0 until saved.length()) newTab(saved.getString(i))
         } else newTab("about:home")
         prefs.edit().remove("restore").apply()
+        if (intent?.getBooleanExtra("makeapp", false) == true && !first.isNullOrBlank()) frame.post { showWebApp(first) }
     }
 
 
@@ -1234,13 +1235,13 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
         return out
     }
 
-    internal fun showWebApp() {
-        val t = cur ?: return
-        val page = t.url
+    internal fun showWebApp(override: String? = null) {
+        val t = cur
+        val page = override ?: t?.url ?: return
         if (!page.startsWith("http")) { Toast.makeText(this, "Open a website first.", Toast.LENGTH_LONG).show(); return }
         waIcon = null; waCustom = null
         val box = LinearLayout(dc); box.orientation = LinearLayout.VERTICAL; box.setPadding(dp(20), dp(8), dp(20), dp(8))
-        val nm = EditText(dc); nm.setSingleLine(); nm.hint = "App name"; nm.setText(t.title.ifBlank { java.net.URL(page).host }.take(30))
+        val nm = EditText(dc); nm.setSingleLine(); nm.hint = "App name"; nm.setText((if (override == null) t?.title.orEmpty() else "").ifBlank { java.net.URL(page).host }.take(30))
         nm.setTextColor(th.txt); nm.setHintTextColor(th.mute); waName = nm
         val adr = EditText(dc); adr.setSingleLine(); adr.setText(page); adr.setTextColor(th.txt); adr.hint = "Website address"; adr.setHintTextColor(th.mute)
         val row = LinearLayout(dc); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(0, dp(12), 0, dp(4))
@@ -1265,13 +1266,20 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
         val sNew = RadioButton(dc); sNew.text = "Standard"; sNew.setTextColor(th.txt); sNew.id = 9111
         val sOld = RadioButton(dc); sOld.text = "Old style (may remove the ring around the icon)"; sOld.setTextColor(th.txt); sOld.id = 9112
         sg.addView(sNew); sg.addView(sOld); sg.check(9111)
-        box.addView(nm); box.addView(adr); box.addView(row); box.addView(hl); box.addView(rg); box.addView(sl); box.addView(sg)
+        val pl = label(dc, "Put it on", bold = true, size = 13f); pl.setPadding(0, dp(10), 0, 0)
+        val pg = RadioGroup(dc); pg.orientation = RadioGroup.VERTICAL
+        val pApp = RadioButton(dc); pApp.text = "App Home Screen"; pApp.setTextColor(th.txt); pApp.id = 9121
+        val pPhone = RadioButton(dc); pPhone.text = "Phone Home Screen"; pPhone.setTextColor(th.txt); pPhone.id = 9122
+        pg.addView(pApp); pg.addView(pPhone); pg.check(9121)
+        box.addView(nm); box.addView(adr); box.addView(row); box.addView(pl); box.addView(pg); box.addView(hl); box.addView(rg); box.addView(sl); box.addView(sg)
         waNote = note
         refreshWaPreview(note)
         Thread { val b = fetchSiteIcon(adr.text.toString().trim().ifBlank { page }); runOnUiThread { waIcon = b; waNote?.let { refreshWaPreview(it, true) } } }.start()
-        bd().setTitle("Make this site an app").setView(box)
-            .setPositiveButton("Add to home screen") { _, _ ->
+        val sv = android.widget.ScrollView(dc); sv.addView(box)
+        bd().setTitle("Make WebApp").setView(sv)
+            .setPositiveButton("Make WebApp") { _, _ ->
                 val u = adr.text.toString().trim().let { if (it.startsWith("http")) it else "https://$it" }
+                if (pg.checkedRadioButtonId == 9121) { saveAppHome(u, nm.text.toString().trim().ifBlank { "Web app" }, rg.checkedRadioButtonId == 9102); return@setPositiveButton }
                 pinWebApp(u, nm.text.toString().trim().ifBlank { "Web app" }, rg.checkedRadioButtonId == 9102, sg.checkedRadioButtonId == 9112)
             }.setNegativeButton("Cancel", null).show()
     }
@@ -1292,6 +1300,20 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
                 if (bmp != null) { waCustom = bmp; waNote?.let { refreshWaPreview(it) } } else Toast.makeText(this, "Could not read that picture.", Toast.LENGTH_LONG).show()
             } catch (e: Throwable) { Toast.makeText(this, "Could not read that picture.", Toast.LENGTH_LONG).show() }
         }
+    }
+
+    private fun saveAppHome(url: String, name: String, hideBar: Boolean) {
+        try {
+            val icon = composeIcon(waIcon, waCustom, name)
+            val id = "web_" + Integer.toHexString(url.hashCode()) + "_" + Integer.toHexString(System.currentTimeMillis().toInt())
+            val f = java.io.File(filesDir, "webapp_$id.png")
+            f.outputStream().use { icon.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            val sp = getSharedPreferences("mai", Context.MODE_PRIVATE)
+            val arr = try { JSONArray(sp.getString("wa_pending", "[]")) } catch (e: Throwable) { JSONArray() }
+            arr.put(org.json.JSONObject().put("id", id).put("name", name).put("url", url).put("hidebar", hideBar).put("icon", f.path))
+            sp.edit().putString("wa_pending", arr.toString()).apply()
+            Toast.makeText(this, "Added to the App Home Screen.", Toast.LENGTH_LONG).show()
+        } catch (e: Throwable) { Toast.makeText(this, "Could not add it: " + (e.message ?: ""), Toast.LENGTH_LONG).show() }
     }
 
     private fun pinWebApp(url: String, name: String, hideBar: Boolean, oldStyle: Boolean = false) {
@@ -1355,7 +1377,7 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
         row("Add-ons") { showAddons() }
         row("Bookmarks and history") { showSaved() }
         row("Downloads") { showDownloads() }
-        row("Make this site an app on the home screen") { showWebApp() }
+        row("Make WebApp") { showWebApp() }
         row("Duck.ai (DuckDuckGo AI chat)") { go("https://duck.ai") }
         row("Desktop site: " + (if (prefs.getBoolean("desktop", false)) "ON" else "off")) { toggleDesktop() }
         if (!appMode) row("Address bar at the " + (if (barBottom()) "top" else "bottom")) { prefs.edit().putBoolean("barBottom", !barBottom()).apply(); placeBar() }
