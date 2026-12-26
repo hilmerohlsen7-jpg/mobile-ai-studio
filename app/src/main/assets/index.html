@@ -213,6 +213,7 @@ footer button.pri{border-radius:20px;padding:9px 16px}
 #launcher .ltile{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px 8px;color:var(--txt);display:flex;flex-direction:column;align-items:center;gap:8px;font-size:.95rem;min-height:84px;justify-content:center;text-align:center;word-break:break-word}
 #launcher .ltile .vi{width:1.8rem;height:1.8rem;color:var(--acc)}
 #launcher .ltile .lt{width:2.2rem;height:2.2rem;border-radius:50%;background:var(--acc);color:var(--onacc);display:flex;align-items:center;justify-content:center;font-weight:700}
+#launcher .ltile{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #launcher .ltile.off{opacity:.4}
 #launcher .ltile .lt img{width:100%;height:100%;border-radius:50%;object-fit:cover}
 #launcher .ltile .lx{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;justify-content:center}
@@ -3784,6 +3785,39 @@ function pullWebApps() {
 window.addEventListener('focus', pullWebApps); document.addEventListener('visibilitychange', () => { if (!document.hidden) pullWebApps(); });
 const iconCache = {};
 function appIconUrl(a) { if (!a.icon || !hasBridge) return ''; if (!(a.icon in iconCache)) { try { iconCache[a.icon] = Android.webIcon(a.icon) || ''; } catch (e) { iconCache[a.icon] = ''; } } return iconCache[a.icon]; }
+
+function dragify(tile, grid, L) {
+  let timer = null, drag = null, sx = 0, sy = 0;
+  const start = (x, y) => {
+    const r = tile.getBoundingClientRect(), g = tile.cloneNode(true);
+    g.style.cssText = 'position:fixed;z-index:30;pointer-events:none;opacity:.85;transform:scale(1.06);box-shadow:0 8px 24px rgba(0,0,0,.4);left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px';
+    document.body.append(g); tile.style.opacity = '.25'; drag = {g, ox: x - r.left, oy: y - r.top};
+    try { navigator.vibrate && navigator.vibrate(15); } catch (e) {}
+  };
+  tile.addEventListener('touchstart', e => {
+    if (e.target.closest('.lx')) return; const c = e.touches[0]; sx = c.clientX; sy = c.clientY;
+    timer = setTimeout(() => start(sx, sy), 300);
+  }, {passive: true});
+  tile.addEventListener('touchmove', e => {
+    const c = e.touches[0];
+    if (!drag) { if (Math.abs(c.clientX - sx) > 10 || Math.abs(c.clientY - sy) > 10) clearTimeout(timer); return; }
+    e.preventDefault();
+    drag.g.style.left = (c.clientX - drag.ox) + 'px'; drag.g.style.top = (c.clientY - drag.oy) + 'px';
+    const el = document.elementFromPoint(c.clientX, c.clientY), o = el && el.closest && el.closest('.ltile');
+    if (o && o !== tile && grid.contains(o)) {
+      const kids = [...grid.children];
+      if (kids.indexOf(o) > kids.indexOf(tile)) grid.insertBefore(tile, o.nextSibling); else grid.insertBefore(tile, o);
+    }
+  }, {passive: false});
+  const end = () => {
+    clearTimeout(timer);
+    if (!drag) return;
+    drag.g.remove(); drag = null; tile.style.opacity = '';
+    L.order = [...grid.children].map(c => c.dataset.key); persist(); renderLauncher();
+  };
+  tile.addEventListener('touchend', end); tile.addEventListener('touchcancel', end);
+  tile.addEventListener('contextmenu', e => e.preventDefault());
+}
 function renderLauncher() {
   pullWebApps();
   const L = lcfg(), root = $('launcher'); root.textContent = '';
@@ -3796,27 +3830,26 @@ function renderLauncher() {
   const ord = L.order || [];
   all.sort((x, y) => { const i = ord.indexOf(x.key), j = ord.indexOf(y.key); return (i < 0 ? 999 : i) - (j < 0 ? 999 : j); });
   const keys = all.map(t => t.key);
-  const move = (k, d) => { const i = keys.indexOf(k), j = i + d; if (j < 0 || j >= keys.length) return; const [x] = keys.splice(i, 1); keys.splice(j, 0, x); L.order = keys.slice(); persist(); renderLauncher(); };
   all.forEach(t => {
     const off = !!L.hidden[t.key];
     if (off && !launchEdit) return;
-    const tile = h('button', {class: 'ltile' + (off ? ' off' : ''), onclick: () => { if (launchEdit) return; t.run(); }});
+    const tile = h('button', {class: 'ltile' + (off ? ' off' : ''), 'data-key': t.key, onclick: () => { if (launchEdit) return; t.run(); }});
     if (t.app) { const u = appIconUrl(t.app); tile.append(h('div', {class: 'lt'}, u ? h('img', {src: u}) : (t.app.name || '?')[0].toUpperCase()), h('span', null, t.app.name)); }
     else { const m = t.label.match(/^(\S+)\s+(.*)$/); tile.append(m[1], h('span', null, m[2])); }
     if (launchEdit) {
       const x = h('div', {class: 'lx'});
       const btn = (txt, f) => h('span', {onclick: e => { e.stopPropagation(); f(); }}, txt);
-      x.append(btn('\u25C0', () => move(t.key, -1)), btn('\u25B6', () => move(t.key, 1)));
       x.append(btn(off ? '\u{1F441}' : '\u{1F576}', () => { if (off) delete L.hidden[t.key]; else L.hidden[t.key] = true; persist(); renderLauncher(); }));
       if (t.app) x.append(btn('\u{1F5D1}', () => { L.apps.splice(t.i, 1); delete L.hidden[t.key]; persist(); renderLauncher(); }));
       tile.append(x);
     }
+    if (launchEdit) dragify(tile, grid, L);
     grid.append(tile);
   });
   root.append(grid);
   if (launchEdit) {
     const ed = h('div', {class: 'ledit'});
-    ed.append(h('div', {style: 'color:var(--mute);font-size:.85rem'}, '\u25C0 \u25B6 move a button \u00B7 eye shows or hides it'));
+    ed.append(h('div', {style: 'color:var(--mute);font-size:.85rem'}, 'Touch and hold a button, then drag it to move it. The eye shows or hides it.'));
     const cr = h('div', {class: 'lrow'}, h('span', null, 'Columns'));
     const cb = h('div', {style: 'display:flex;gap:6px'});
     [1, 2, 3, 4].forEach(n => cb.append(h('button', {class: L.cols === n ? 'sel' : '', onclick: () => { L.cols = n; persist(); renderLauncher(); }}, String(n))));

@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-30
+- Home screen edit mode: buttons are moved by touch-and-hold then drag and drop (like a phone app drawer) instead of arrows.
+
 ## 2026-12-29
 - Home screen: the AI circle stays round in edit mode; buttons can be moved with arrows; Hide/Show and delete are now tidy icon buttons.
 - "Make WebApp" (browser menu and settings) now offers App Home Screen or Phone Home Screen. App Home Screen adds the web app (with its icon) as a button on the launcher; "+ Make WebApp" on the launcher uses the same setup.
