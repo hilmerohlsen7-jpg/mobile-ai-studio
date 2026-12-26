@@ -202,6 +202,25 @@ footer button.pri{border-radius:20px;padding:9px 16px}
 #drawer .row.sel{outline:2px solid var(--blue)}
 #drawer .skill.on{color:var(--blue);outline:2px solid var(--blue)}
 #setBtn{display:none}
+#launcher{display:none;position:fixed;inset:0;background:var(--bg);z-index:7;overflow-y:auto;padding:18px 16px 28px;flex-direction:column;align-items:center}
+#launcher.open{display:flex}
+#launcher .lhead{width:100%;max-width:520px;display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+#launcher .lhead b{font-size:1.05rem}
+#launcher .lhead button{background:none;border:1px solid var(--line);color:var(--txt);border-radius:16px;padding:6px 14px}
+#launcher .aibig{width:min(52vw,220px);height:min(52vw,220px);border-radius:50%;border:0;margin:18px 0 22px;background:radial-gradient(circle at 30% 25%,color-mix(in srgb,var(--acc) 70%,#fff),var(--acc));color:var(--onacc);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:1.1rem;font-weight:600;box-shadow:0 10px 30px color-mix(in srgb,var(--acc) 35%,transparent)}
+#launcher .aibig .vi{width:3.2rem;height:3.2rem;stroke:currentColor}
+#launcher .lgrid{width:100%;max-width:520px;display:grid;gap:12px}
+#launcher .ltile{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px 8px;color:var(--txt);display:flex;flex-direction:column;align-items:center;gap:8px;font-size:.95rem;min-height:84px;justify-content:center;text-align:center;word-break:break-word}
+#launcher .ltile .vi{width:1.8rem;height:1.8rem;color:var(--acc)}
+#launcher .ltile .lt{width:1.8rem;height:1.8rem;border-radius:50%;background:var(--acc);color:var(--onacc);display:flex;align-items:center;justify-content:center;font-weight:700}
+#launcher .ltile.off{opacity:.4}
+#launcher .ltile .lx{position:absolute;top:4px;right:4px;display:flex;gap:2px}
+#launcher .ltile .lx span{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px 7px;font-size:.8rem}
+#launcher .ledit{width:100%;max-width:520px;margin-top:16px;display:flex;flex-direction:column;gap:10px}
+#launcher .ledit .lrow{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#launcher .ledit button{background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:10px 14px}
+#launcher .ledit button.sel{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+
 #drawer .setlink{margin-top:auto;text-align:center;border-radius:22px}
 #settings .srow2{display:flex;justify-content:space-between;align-items:center;background:var(--panel);border-radius:14px;padding:6px 8px 6px 16px;margin-top:8px}
 #settings .srow2 button{width:auto;margin:0;background:none;border:0}
@@ -466,6 +485,7 @@ header #model{display:none}
 </div>
 </div>
 
+<div id="launcher"></div>
 <div id="models" class="overlay"></div>
 <div id="downloads" class="overlay z9"></div>
 <div id="find" class="overlay z9"></div>
@@ -1000,6 +1020,7 @@ $('fileIn').onchange = async e => {
 
 function renderDrawer() {
   const d = $('drawer'); d.textContent = '';
+  d.append(h('button', {class: 'setlink', style: 'margin:0 0 8px;text-align:left', onclick: () => { closeDrawer(); showLauncher(); }}, '\u2302  Home'));
   d.append(h('h3', null, 'Projects'));
   projectList().forEach(p => d.append(h('div', {class: 'row' + (cur && cur.id === p.id ? ' sel' : ''),
     onclick: () => { if (busy) { toast('Wait for the reply to finish first.'); return; } openProject(p.id); closeDrawer(); }}, p.name)));
@@ -3730,7 +3751,8 @@ window.__back = () => {
   if ($('models').classList.contains('open')) { closeModels(); refreshModels(); return true; }
   if ($('drawer').classList.contains('open')) { closeDrawer(); return true; }
   if ($('settings').classList.contains('open')) { if (setPage !== 'home') { setGo('home'); return true; } $('settings').classList.remove('open'); return true; }
-  return false;
+  if ($('launcher').classList.contains('open')) { if (launchEdit) { launchEdit = false; renderLauncher(); return true; } return false; }
+  showLauncher(); return true;
 };
 
 $('send').onclick = send;
@@ -3738,6 +3760,64 @@ $('prompt').oninput = autosize;
 $('menuBtn').onclick = openDrawer;
 $('scrim').onclick = () => { closeDrawer(); $('settings').classList.remove('open'); };
 $('setBtn').onclick = () => { setGo('home'); $('settings').classList.add('open'); setHome(); voicesRefresh(); wakeRefresh(); assistRefresh(); };
+
+/* ---- Launcher home screen ---- */
+const LAUNCH_BUILTIN = [
+  {id: 'files', label: '\u{1F4C1}  File Manager', run: () => openFiles()},
+  {id: 'browser', label: '\u{1F310}  Browser', run: () => { try { Android.openBrowser(''); } catch (e) { toast('Browser needs the new app version.'); } }},
+  {id: 'downloads', label: '\u2B07  Downloads', run: () => openDownloads()},
+  {id: 'models', label: '\u{1F4E6}  Models', run: () => openModels()},
+  {id: 'projects', label: '\u{1F4AC}  Projects', run: () => { hideLauncher(); openDrawer(); }},
+  {id: 'settings', label: '\u2699  Settings', run: () => $('setBtn').onclick()}
+  /* add future features here: {id, label, run} */
+];
+let launchEdit = false;
+function lcfg() { const L = S.settings.launcher = S.settings.launcher || {}; L.cols = L.cols || 2; L.hidden = L.hidden || {}; L.apps = L.apps || []; if (L.startHome === undefined) L.startHome = true; return L; }
+function showLauncher() { launchEdit = false; renderLauncher(); $('launcher').classList.add('open'); }
+function hideLauncher() { $('launcher').classList.remove('open'); }
+function openUrlApp(a) { try { if (hasBridge) Android.openBrowser(a.url); else window.open(a.url, '_blank'); } catch (e) { toast('Browser needs the new app version.'); } }
+function renderLauncher() {
+  const L = lcfg(), root = $('launcher'); root.textContent = '';
+  root.append(h('div', {class: 'lhead'}, h('b', null, 'Mobile AI Studio'),
+    h('button', {onclick: () => { launchEdit = !launchEdit; renderLauncher(); }}, launchEdit ? 'Done' : 'Edit')));
+  root.append(h('button', {class: 'aibig', onclick: () => { if (launchEdit) return; hideLauncher(); }}, '\u2728', h('span', null, 'AI Chat')));
+  const grid = h('div', {class: 'lgrid', style: 'grid-template-columns:repeat(' + L.cols + ',1fr)'});
+  const all = LAUNCH_BUILTIN.map(b => ({key: b.id, label: b.label, run: b.run}))
+    .concat(L.apps.map((a, i) => ({key: 'app:' + a.id, app: a, i, run: () => openUrlApp(a)})));
+  all.forEach(t => {
+    const off = !!L.hidden[t.key];
+    if (off && !launchEdit) return;
+    const tile = h('button', {class: 'ltile' + (off ? ' off' : ''), onclick: () => { if (launchEdit) return; t.run(); }});
+    if (t.app) { tile.append(h('div', {class: 'lt'}, (t.app.name || '?')[0].toUpperCase()), h('span', null, t.app.name)); }
+    else {
+      const m = t.label.match(/^(\S+)\s+(.*)$/); tile.append(m[1], h('span', null, m[2]));
+    }
+    if (launchEdit) {
+      const x = h('div', {class: 'lx'});
+      x.append(h('span', {onclick: e => { e.stopPropagation(); if (off) delete L.hidden[t.key]; else L.hidden[t.key] = true; persist(); renderLauncher(); }}, off ? 'Show' : 'Hide'));
+      if (t.app) x.append(h('span', {onclick: e => { e.stopPropagation(); L.apps.splice(t.i, 1); delete L.hidden[t.key]; persist(); renderLauncher(); }}, '\u2715'));
+      tile.append(x);
+    }
+    grid.append(tile);
+  });
+  root.append(grid);
+  if (launchEdit) {
+    const ed = h('div', {class: 'ledit'});
+    const cr = h('div', {class: 'lrow'}, h('span', null, 'Columns'));
+    const cb = h('div', {style: 'display:flex;gap:6px'});
+    [1, 2, 3, 4].forEach(n => cb.append(h('button', {class: L.cols === n ? 'sel' : '', onclick: () => { L.cols = n; persist(); renderLauncher(); }}, String(n))));
+    cr.append(cb); ed.append(cr);
+    ed.append(h('button', {onclick: async () => {
+      const name = await askText('Name of the app?', ''); if (!name || !name.trim()) return;
+      let url = await askText('Website address (for example youtube.com)', ''); if (!url || !url.trim()) return;
+      url = url.trim(); if (!/^[a-z]+:\/\//i.test(url)) url = 'https://' + url;
+      L.apps.push({id: Date.now().toString(36), name: name.trim(), url}); persist(); renderLauncher();
+    }}, '+ Add browser app'));
+    ed.append(h('div', {class: 'lrow'}, h('span', null, 'Open this home screen when the app starts'),
+      h('button', {class: L.startHome ? 'sel' : '', onclick: () => { L.startHome = !L.startHome; persist(); renderLauncher(); }}, L.startHome ? 'On' : 'Off')));
+    root.append(ed);
+  }
+}
 let setPage = 'home';
 function setGo(p) { setPage = p; if (p === 'skills') renderSkillsPage(); document.querySelectorAll('#settings .pg').forEach(e => e.hidden = e.id !== 'pg_' + p); $('setTitle').textContent = p === 'home' ? 'Settings' : $('pg_' + p).dataset.title; $('setBody').scrollTop = 0; }
 function setHome() {
@@ -3817,6 +3897,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) persi
   refreshModels();
   setTimeout(() => { try { if (hasBridge && Android.takeShare) window.__onShare(); } catch (e) {} }, 300);
   setTimeout(permsFirstRun, 1200);
+  if (lcfg().startHome) showLauncher();
 })();
 </script>
 <script>

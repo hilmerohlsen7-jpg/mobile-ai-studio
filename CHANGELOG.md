@@ -2,6 +2,11 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-28
+- New start screen: a launcher home with a big AI Chat circle and buttons (File Manager, Browser, Downloads, Models, Projects, Settings) in a grid.
+- Edit button: choose 1-4 columns, hide or show buttons, add your own browser-app buttons (name + website), and switch the home start screen on or off.
+- Back from the chat returns to Home; the menu has a Home entry. New features can be added to the `LAUNCH_BUILTIN` list.
+
 ## 2026-12-27
 - Browser: removed the Spotify-specific helpers (draggable progress bar, remembered Previous). Spotify's page is left as it is; protected-content playback stays allowed. To be revisited later.
 
