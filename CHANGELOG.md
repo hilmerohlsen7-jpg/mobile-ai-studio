@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2026-12-31
+- Home screen drag and drop: fixed the dragged button turning into a giant picture (it now keeps the button's own styling).
+
 ## 2026-12-30
 - Home screen edit mode: buttons are moved by touch-and-hold then drag and drop (like a phone app drawer) instead of arrows.
 
