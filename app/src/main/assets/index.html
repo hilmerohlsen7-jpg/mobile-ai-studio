@@ -3855,12 +3855,12 @@ function renderLauncher() {
     [1, 2, 3, 4].forEach(n => cb.append(h('button', {class: L.cols === n ? 'sel' : '', onclick: () => { L.cols = n; persist(); renderLauncher(); }}, String(n))));
     cr.append(cb); ed.append(cr);
     ed.append(h('button', {onclick: async () => {
+      if (hasBridge && Android.makeWebApp) { Android.makeWebApp(); return; }
       let url = await askText('Website address (for example youtube.com)', ''); if (!url || !url.trim()) return;
       url = url.trim(); if (!/^[a-z]+:\/\//i.test(url)) url = 'https://' + url;
-      if (hasBridge && Android.makeWebApp) { Android.makeWebApp(url); return; }
       const name = await askText('Name of the app?', ''); if (!name || !name.trim()) return;
       L.apps.push({id: Date.now().toString(36), name: name.trim(), url}); persist(); renderLauncher();
-    }}, '+ Make WebApp'));
+    }}, 'Make WebApp'));
     ed.append(h('div', {class: 'lrow'}, h('span', null, 'Open this home screen when the app starts'),
       h('button', {class: L.startHome ? 'sel' : '', onclick: () => { L.startHome = !L.startHome; persist(); renderLauncher(); }}, L.startHome ? 'On' : 'Off')));
     root.append(ed);

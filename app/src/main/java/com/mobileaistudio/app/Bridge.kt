@@ -145,7 +145,7 @@ class Bridge(private val activity: MainActivity, private val web: WebView) {
     fun openBrowser(url: String) { ui.post { activity.startActivity(android.content.Intent(activity, BrowserActivity::class.java).apply { if (url.isNotBlank()) data = android.net.Uri.parse(url) }) } }
 
     @JavascriptInterface
-    fun makeWebApp(url: String) { ui.post { activity.startActivity(android.content.Intent(activity, BrowserActivity::class.java).apply { data = android.net.Uri.parse(url); putExtra("makeapp", true) }) } }
+    fun makeWebApp() { ui.post { activity.startActivity(android.content.Intent(activity, BrowserActivity::class.java).apply { putExtra("makeapp", true) }) } }
 
     @JavascriptInterface
     fun takeWebApps(): String {

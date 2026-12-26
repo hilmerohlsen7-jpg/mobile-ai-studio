@@ -183,12 +183,13 @@ class BrowserActivity : Activity() {
         val openMode = prefs.getInt("opening", 1)
         val fresh = b == null && first.isNullOrBlank() && !appMode
         val stale = System.currentTimeMillis() - prefs.getLong("lastSeen", 0L) > 4 * 3600_000L
-        if (!first.isNullOrBlank()) newTab(first)
+        if (intent?.getBooleanExtra("makeapp", false) == true) newTab("about:blank")
+        else if (!first.isNullOrBlank()) newTab(first)
         else if (saved.length() > 0 && (b != null || (fresh && (openMode == 1 || (openMode == 2 && !stale))))) {
             for (i in 0 until saved.length()) newTab(saved.getString(i))
         } else newTab("about:home")
         prefs.edit().remove("restore").apply()
-        if (intent?.getBooleanExtra("makeapp", false) == true && !first.isNullOrBlank()) frame.post { showWebApp(first) }
+        if (intent?.getBooleanExtra("makeapp", false) == true) { frame.visibility = View.INVISIBLE; window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(th.bg)); frame.post { showWebApp(blank = true) } }
     }
 
 
@@ -1235,15 +1236,17 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
         return out
     }
 
-    internal fun showWebApp(override: String? = null) {
+    private var makeMode = false
+    internal fun showWebApp(override: String? = null, blank: Boolean = false) {
         val t = cur
-        val page = override ?: t?.url ?: return
-        if (!page.startsWith("http")) { Toast.makeText(this, "Open a website first.", Toast.LENGTH_LONG).show(); return }
+        makeMode = blank
+        val page = if (blank) "" else (override ?: t?.url ?: return)
+        if (!blank && !page.startsWith("http")) { Toast.makeText(this, "Open a website first.", Toast.LENGTH_LONG).show(); return }
         waIcon = null; waCustom = null
         val box = LinearLayout(dc); box.orientation = LinearLayout.VERTICAL; box.setPadding(dp(20), dp(8), dp(20), dp(8))
-        val nm = EditText(dc); nm.setSingleLine(); nm.hint = "App name"; nm.setText((if (override == null) t?.title.orEmpty() else "").ifBlank { java.net.URL(page).host }.take(30))
+        val nm = EditText(dc); nm.setSingleLine(); nm.hint = "App name"; nm.setText(if (blank) "" else (if (override == null) t?.title.orEmpty() else "").ifBlank { java.net.URL(page).host }.take(30))
         nm.setTextColor(th.txt); nm.setHintTextColor(th.mute); waName = nm
-        val adr = EditText(dc); adr.setSingleLine(); adr.setText(page); adr.setTextColor(th.txt); adr.hint = "Website address"; adr.setHintTextColor(th.mute)
+        val adr = EditText(dc); adr.setSingleLine(); adr.setText(page); adr.setTextColor(th.txt); adr.hint = "Website address (for example youtube.com)"; adr.setHintTextColor(th.mute)
         val row = LinearLayout(dc); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(0, dp(12), 0, dp(4))
         val iv = ImageView(dc); iv.scaleType = ImageView.ScaleType.FIT_CENTER; waPreview = iv
         row.addView(iv, LinearLayout.LayoutParams(dp(64), dp(64)))
@@ -1274,14 +1277,30 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
         box.addView(nm); box.addView(adr); box.addView(row); box.addView(pl); box.addView(pg); box.addView(hl); box.addView(rg); box.addView(sl); box.addView(sg)
         waNote = note
         refreshWaPreview(note)
-        Thread { val b = fetchSiteIcon(adr.text.toString().trim().ifBlank { page }); runOnUiThread { waIcon = b; waNote?.let { refreshWaPreview(it, true) } } }.start()
+        fun loadIcon() {
+            val a = adr.text.toString().trim(); if (a.isBlank()) return
+            val u = if (a.startsWith("http")) a else "https://$a"
+            Thread { val b = fetchSiteIcon(u); runOnUiThread { waIcon = b; waNote?.let { refreshWaPreview(it, true) } } }.start()
+        }
+        if (blank) {
+            adr.setOnFocusChangeListener { _, f -> if (!f && adr.text.isNotBlank()) {
+                if (nm.text.isBlank()) try { nm.setText(java.net.URL(if (adr.text.startsWith("http")) adr.text.toString() else "https://" + adr.text).host.removePrefix("www.").take(30)) } catch (_: Throwable) {}
+                loadIcon() } }
+        } else loadIcon()
         val sv = android.widget.ScrollView(dc); sv.addView(box)
-        bd().setTitle("Make WebApp").setView(sv)
-            .setPositiveButton("Make WebApp") { _, _ ->
-                val u = adr.text.toString().trim().let { if (it.startsWith("http")) it else "https://$it" }
-                if (pg.checkedRadioButtonId == 9121) { saveAppHome(u, nm.text.toString().trim().ifBlank { "Web app" }, rg.checkedRadioButtonId == 9102); return@setPositiveButton }
-                pinWebApp(u, nm.text.toString().trim().ifBlank { "Web app" }, rg.checkedRadioButtonId == 9102, sg.checkedRadioButtonId == 9112)
-            }.setNegativeButton("Cancel", null).show()
+        val dlg = bd().setTitle("Make WebApp").setView(sv)
+            .setPositiveButton("Make WebApp", null).setNegativeButton("Cancel", null).create()
+        dlg.setOnDismissListener { if (blank) finish() }
+        dlg.show()
+        dlg.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+            if (adr.text.isBlank()) { Toast.makeText(this, "Type the website address first.", Toast.LENGTH_LONG).show(); return@setOnClickListener }
+            val u = adr.text.toString().trim().let { if (it.startsWith("http")) it else "https://$it" }
+            val name = nm.text.toString().trim().ifBlank { try { java.net.URL(u).host.removePrefix("www.") } catch (_: Throwable) { "Web app" } }
+            waName = nm
+            if (pg.checkedRadioButtonId == 9121) saveAppHome(u, name, rg.checkedRadioButtonId == 9102)
+            else pinWebApp(u, name, rg.checkedRadioButtonId == 9102, sg.checkedRadioButtonId == 9112)
+            dlg.dismiss()
+        }
     }
     private var waNote: TextView? = null
     private fun refreshWaPreview(note: TextView, loaded: Boolean = false) {

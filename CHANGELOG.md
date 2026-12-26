@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2027-01-01
+- Home screen: the button is now just "Make WebApp" and opens the WebApp setup in its own window straight away (no name question first). Type the website address in that window; the name and icon are filled in from the site.
+
 ## 2026-12-31
 - Home screen drag and drop: fixed the dragged button turning into a giant picture (it now keeps the button's own styling).
 
