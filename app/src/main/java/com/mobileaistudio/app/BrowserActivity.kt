@@ -1270,10 +1270,10 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
         val sOld = RadioButton(dc); sOld.text = "Old style (may remove the ring around the icon)"; sOld.setTextColor(th.txt); sOld.id = 9112
         sg.addView(sNew); sg.addView(sOld); sg.check(9111)
         val pl = label(dc, "Put it on", bold = true, size = 13f); pl.setPadding(0, dp(10), 0, 0)
-        val pg = RadioGroup(dc); pg.orientation = RadioGroup.VERTICAL
-        val pApp = RadioButton(dc); pApp.text = "App Home Screen"; pApp.setTextColor(th.txt); pApp.id = 9121
-        val pPhone = RadioButton(dc); pPhone.text = "Phone Home Screen"; pPhone.setTextColor(th.txt); pPhone.id = 9122
-        pg.addView(pApp); pg.addView(pPhone); pg.check(9121)
+        val pg = LinearLayout(dc); pg.orientation = LinearLayout.VERTICAL
+        val pApp = android.widget.CheckBox(dc); pApp.text = "App Home Screen"; pApp.setTextColor(th.txt); pApp.isChecked = true
+        val pPhone = android.widget.CheckBox(dc); pPhone.text = "Phone Home Screen"; pPhone.setTextColor(th.txt)
+        pg.addView(pApp); pg.addView(pPhone)
         box.addView(nm); box.addView(adr); box.addView(row); box.addView(pl); box.addView(pg); box.addView(hl); box.addView(rg); box.addView(sl); box.addView(sg)
         waNote = note
         refreshWaPreview(note)
@@ -1297,8 +1297,9 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
             val u = adr.text.toString().trim().let { if (it.startsWith("http")) it else "https://$it" }
             val name = nm.text.toString().trim().ifBlank { try { java.net.URL(u).host.removePrefix("www.") } catch (_: Throwable) { "Web app" } }
             waName = nm
-            if (pg.checkedRadioButtonId == 9121) saveAppHome(u, name, rg.checkedRadioButtonId == 9102)
-            else pinWebApp(u, name, rg.checkedRadioButtonId == 9102, sg.checkedRadioButtonId == 9112)
+            if (!pApp.isChecked && !pPhone.isChecked) { Toast.makeText(this, "Pick App Home Screen, Phone Home Screen or both.", Toast.LENGTH_LONG).show(); return@setOnClickListener }
+            if (pApp.isChecked) saveAppHome(u, name, rg.checkedRadioButtonId == 9102)
+            if (pPhone.isChecked) pinWebApp(u, name, rg.checkedRadioButtonId == 9102, sg.checkedRadioButtonId == 9112)
             dlg.dismiss()
         }
     }

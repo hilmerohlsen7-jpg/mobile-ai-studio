@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2027-01-02
+- Make WebApp: "Put it on" is now two tick boxes, so a WebApp can go on the App Home Screen, the Phone Home Screen, or both.
+
 ## 2027-01-01
 - Home screen: the button is now just "Make WebApp" and opens the WebApp setup in its own window straight away (no name question first). Type the website address in that window; the name and icon are filled in from the site.
 
