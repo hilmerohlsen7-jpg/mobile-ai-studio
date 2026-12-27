@@ -141,6 +141,49 @@ class Bridge(private val activity: MainActivity, private val web: WebView) {
         }
     }
 
+    /** Puts a home-screen button (built-in or WebApp) on the phone home screen. */
+    @JavascriptInterface
+    fun pinTile(kind: String, label: String, icon: String, url: String, hideBar: Boolean) {
+        ui.post {
+            try {
+                val sm = activity.getSystemService(android.content.pm.ShortcutManager::class.java)
+                if (sm == null || !sm.isRequestPinShortcutSupported) { js("__onToast", "Your launcher can not add shortcuts."); return@post }
+                val th = BTheme.load(activity)
+                val view = android.content.Intent.ACTION_VIEW
+                val intent: android.content.Intent
+                val bmp: android.graphics.Bitmap
+                if (kind == "app") {
+                    intent = android.content.Intent(activity, BrowserActivity::class.java).setAction(view).setData(android.net.Uri.parse(url))
+                        .putExtra("app", true).putExtra("hidebar", hideBar).putExtra("name", label).putExtra("icon", icon)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
+                    bmp = (if (icon.isNotBlank() && File(icon).exists()) android.graphics.BitmapFactory.decodeFile(icon) else null) ?: letterIcon(label, th)
+                } else {
+                    intent = if (kind == "browser") android.content.Intent(activity, BrowserActivity::class.java).setAction(view)
+                    else android.content.Intent(activity, MainActivity::class.java).setAction(view).putExtra("open", kind)
+                    bmp = if (kind == "files" || kind == "browser") {
+                        val b = android.graphics.Bitmap.createBitmap(432, 432, android.graphics.Bitmap.Config.ARGB_8888)
+                        val c = android.graphics.Canvas(b); c.drawColor(th.acc)
+                        val d = activity.getDrawable(if (kind == "files") R.drawable.bt_folder else R.drawable.bt_globe)!!.mutate()
+                        d.setTint(th.onacc); d.setBounds(129, 129, 303, 303); d.draw(c); b
+                    } else letterIcon(label, th)
+                }
+                val info = android.content.pm.ShortcutInfo.Builder(activity, "tile_" + kind + "_" + Integer.toHexString((url + label).hashCode()))
+                    .setShortLabel(label.take(24)).setLongLabel(label)
+                    .setIcon(android.graphics.drawable.Icon.createWithAdaptiveBitmap(bmp)).setIntent(intent).build()
+                sm.requestPinShortcut(info, null)
+                js("__onToast", "Confirm adding it on the screen that appears.")
+            } catch (e: Exception) { js("__onToast", "Could not add the shortcut: " + (e.message ?: "")) }
+        }
+    }
+
+    private fun letterIcon(label: String, th: BTheme): android.graphics.Bitmap {
+        val b = android.graphics.Bitmap.createBitmap(432, 432, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b); c.drawColor(th.acc)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG); p.color = th.onacc; p.textSize = 180f; p.textAlign = android.graphics.Paint.Align.CENTER; p.isFakeBoldText = true
+        c.drawText(label.trim().take(1).uppercase(), 216f, 216f + 62f, p)
+        return b
+    }
+
     @JavascriptInterface
     fun openBrowser(url: String) { ui.post { activity.startActivity(android.content.Intent(activity, BrowserActivity::class.java).apply { if (url.isNotBlank()) data = android.net.Uri.parse(url) }) } }
 

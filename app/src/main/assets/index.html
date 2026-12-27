@@ -1346,7 +1346,7 @@ function openDownloads() { loadDlSettings(); pullDownloads(); renderDownloads();
 function closeDownloads() { $('downloads').classList.remove('open'); }
 if ($('openDl')) $('openDl').onclick = openDownloads;
 if ($('openFiles')) $('openFiles').onclick = () => openFiles();
-window.__open = k => { if (k === 'files') openFiles(); else if (k === 'downloads') openDownloads(); };
+window.__open = k => { if (k === 'files') openFiles(); else if (k === 'downloads') openDownloads(); else if (k === 'models') openModels(); else if (k === 'settings') $('setBtn').onclick(); else if (k === 'projects') { hideLauncher(); openDrawer(); } };
 setTimeout(() => { try { const o = Android.takeOpen(); if (o) window.__open(o); } catch (e) {} }, 700);
 
 
@@ -3818,6 +3818,24 @@ function dragify(tile, grid, L) {
   tile.addEventListener('touchend', end); tile.addEventListener('touchcancel', end);
   tile.addEventListener('contextmenu', e => e.preventDefault());
 }
+
+function holdMenu(tile, t) {
+  if (!hasBridge || !Android.pinTile) return;
+  let timer = null, sx = 0, sy = 0;
+  const label = t.app ? t.app.name : t.label.replace(/^\S+\s+/, '');
+  tile.addEventListener('touchstart', e => {
+    const c = e.touches[0]; sx = c.clientX; sy = c.clientY; tile._held = false;
+    timer = setTimeout(async () => {
+      tile._held = true; try { navigator.vibrate && navigator.vibrate(15); } catch (er) {}
+      const v = await choose(label, [{label: 'Add to phone home screen', value: 'pin'}]);
+      if (v === 'pin') { const a = t.app || {}; try { Android.pinTile(t.app ? 'app' : t.key, label, a.icon || '', a.url || '', !!a.hidebar); } catch (er) { toast('Needs the new app version.'); } }
+    }, 500);
+  }, {passive: true});
+  tile.addEventListener('touchmove', e => { const c = e.touches[0]; if (Math.abs(c.clientX - sx) > 10 || Math.abs(c.clientY - sy) > 10) clearTimeout(timer); }, {passive: true});
+  const stop = () => clearTimeout(timer);
+  tile.addEventListener('touchend', stop); tile.addEventListener('touchcancel', stop);
+  tile.addEventListener('contextmenu', e => e.preventDefault());
+}
 function renderLauncher() {
   pullWebApps();
   const L = lcfg(), root = $('launcher'); root.textContent = '';
@@ -3833,7 +3851,7 @@ function renderLauncher() {
   all.forEach(t => {
     const off = !!L.hidden[t.key];
     if (off && !launchEdit) return;
-    const tile = h('button', {class: 'ltile' + (off ? ' off' : ''), 'data-key': t.key, onclick: () => { if (launchEdit) return; t.run(); }});
+    const tile = h('button', {class: 'ltile' + (off ? ' off' : ''), 'data-key': t.key, onclick: () => { if (launchEdit || tile._held) { tile._held = false; return; } t.run(); }});
     if (t.app) { const u = appIconUrl(t.app); tile.append(h('div', {class: 'lt'}, u ? h('img', {src: u}) : (t.app.name || '?')[0].toUpperCase()), h('span', null, t.app.name)); }
     else { const m = t.label.match(/^(\S+)\s+(.*)$/); tile.append(m[1], h('span', null, m[2])); }
     if (launchEdit) {
@@ -3843,7 +3861,7 @@ function renderLauncher() {
       if (t.app) x.append(btn('\u{1F5D1}', () => { L.apps.splice(t.i, 1); delete L.hidden[t.key]; persist(); renderLauncher(); }));
       tile.append(x);
     }
-    if (launchEdit) dragify(tile, grid, L);
+    if (launchEdit) dragify(tile, grid, L); else holdMenu(tile, t);
     grid.append(tile);
   });
   root.append(grid);

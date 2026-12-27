@@ -78,6 +78,7 @@ class BrowserActivity : Activity() {
     internal val main = Handler(Looper.getMainLooper())
 
     override fun onCreate(b: Bundle?) {
+        if (intent?.getBooleanExtra("makeapp", false) == true) setTheme(android.R.style.Theme_Translucent_NoTitleBar)
         super.onCreate(b)
         dp = resources.displayMetrics.density
         th = BTheme.load(this, getSharedPreferences("browser", Context.MODE_PRIVATE).getInt("theme", 0))
@@ -189,7 +190,7 @@ class BrowserActivity : Activity() {
             for (i in 0 until saved.length()) newTab(saved.getString(i))
         } else newTab("about:home")
         prefs.edit().remove("restore").apply()
-        if (intent?.getBooleanExtra("makeapp", false) == true) { frame.visibility = View.INVISIBLE; window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(th.bg)); frame.post { showWebApp(blank = true) } }
+        if (intent?.getBooleanExtra("makeapp", false) == true) { frame.visibility = View.INVISIBLE; frame.post { showWebApp(blank = true) } }
     }
 
 

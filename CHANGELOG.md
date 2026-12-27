@@ -2,6 +2,10 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2027-01-03
+- Make WebApp window now opens on top of the home screen instead of a black screen.
+- Home screen: touch and hold any button (no editing needed) to add it to the phone home screen. Works for File Manager, Browser, Downloads, Models, Projects, Settings and WebApps.
+
 ## 2027-01-02
 - Make WebApp: "Put it on" is now two tick boxes, so a WebApp can go on the App Home Screen, the Phone Home Screen, or both.
 
