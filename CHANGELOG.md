@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2027-01-05
+- Home screen: touch and hold the big AI Chat button to add it to the phone home screen. The shortcut opens straight into the chat.
+
 ## 2027-01-04
 - Left panel: removed the Downloads, File Manager and Browser shortcuts and their "Add to desktop" buttons. Settings stays. All three are still on the app home screen (tap Home).
 

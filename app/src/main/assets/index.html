@@ -1342,7 +1342,7 @@ function openDownloads() { loadDlSettings(); pullDownloads(); renderDownloads();
 function closeDownloads() { $('downloads').classList.remove('open'); }
 if ($('openDl')) $('openDl').onclick = openDownloads;
 if ($('openFiles')) $('openFiles').onclick = () => openFiles();
-window.__open = k => { if (k === 'files') openFiles(); else if (k === 'downloads') openDownloads(); else if (k === 'models') openModels(); else if (k === 'settings') $('setBtn').onclick(); else if (k === 'projects') { hideLauncher(); openDrawer(); } };
+window.__open = k => { if (k === 'ai') { closeDrawer(); closeDownloads(); closeModels(); closeFind(); $('settings').classList.remove('open'); hideLauncher(); } else if (k === 'files') openFiles(); else if (k === 'downloads') openDownloads(); else if (k === 'models') openModels(); else if (k === 'settings') $('setBtn').onclick(); else if (k === 'projects') { hideLauncher(); openDrawer(); } };
 setTimeout(() => { try { const o = Android.takeOpen(); if (o) window.__open(o); } catch (e) {} }, 700);
 
 
@@ -3837,7 +3837,9 @@ function renderLauncher() {
   const L = lcfg(), root = $('launcher'); root.textContent = '';
   root.append(h('div', {class: 'lhead'}, h('b', null, 'Mobile AI Studio'),
     h('button', {onclick: () => { launchEdit = !launchEdit; renderLauncher(); }}, launchEdit ? 'Done' : 'Edit')));
-  root.append(h('button', {class: 'aibig', onclick: () => { if (launchEdit) return; hideLauncher(); }}, '\u2728', h('span', null, 'AI Chat')));
+  const ai = h('button', {class: 'aibig', onclick: () => { if (launchEdit || ai._held) { ai._held = false; return; } hideLauncher(); }}, '\u2728', h('span', null, 'AI Chat'));
+  if (!launchEdit) holdMenu(ai, {key: 'ai', label: '\u2728 AI Chat'});
+  root.append(ai);
   const grid = h('div', {class: 'lgrid', style: 'grid-template-columns:repeat(' + L.cols + ',1fr)'});
   let all = LAUNCH_BUILTIN.map(b => ({key: b.id, label: b.label, run: b.run}))
     .concat(L.apps.map((a, i) => ({key: 'app:' + a.id, app: a, i, run: () => openUrlApp(a)})));

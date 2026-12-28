@@ -169,7 +169,8 @@ class Bridge(private val activity: MainActivity, private val web: WebView) {
                 }
                 val info = android.content.pm.ShortcutInfo.Builder(activity, "tile_" + kind + "_" + Integer.toHexString((url + label).hashCode()))
                     .setShortLabel(label.take(24)).setLongLabel(label)
-                    .setIcon(android.graphics.drawable.Icon.createWithAdaptiveBitmap(bmp)).setIntent(intent).build()
+                    .setIcon(if (kind == "ai") android.graphics.drawable.Icon.createWithResource(activity, R.mipmap.ic_launcher)
+                    else android.graphics.drawable.Icon.createWithAdaptiveBitmap(bmp)).setIntent(intent).build()
                 sm.requestPinShortcut(info, null)
                 js("__onToast", "Confirm adding it on the screen that appears.")
             } catch (e: Exception) { js("__onToast", "Could not add the shortcut: " + (e.message ?: "")) }
