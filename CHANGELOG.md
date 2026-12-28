@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2027-01-04
+- Left panel: removed the Downloads, File Manager and Browser shortcuts and their "Add to desktop" buttons. Settings stays. All three are still on the app home screen (tap Home).
+
 ## 2027-01-03
 - Make WebApp window now opens on top of the home screen instead of a black screen.
 - Home screen: touch and hold any button (no editing needed) to add it to the phone home screen. Works for File Manager, Browser, Downloads, Models, Projects, Settings and WebApps.

@@ -1040,11 +1040,7 @@ function renderDrawer() {
     d.append(h('label', null, 'Files in this project (' + cur.files.length + '). Use \u{1F4CE} to add more.'));
     cur.files.forEach((f, i) => d.append(h('div', {class: 'row'}, h('span', null, f.name), h('button', {onclick: () => delFile(i)}, '✕'))));
   }
-  d.append(h('button', {class: 'setlink', style: 'margin-top:auto;text-align:left', onclick: () => { closeDrawer(); openDownloads(); }}, '\u2B07  Downloads'));
-  const pinBtn = (kind) => h('button', {class: 'pinbtn', title: 'Add to desktop', onclick: () => { try { Android.pinShortcut(kind); } catch (e) { toast('Needs the new app version.'); } }}, 'Add to desktop');
-  d.append(h('div', {class: 'pinrow'}, h('button', {onclick: () => { closeDrawer(); openFiles(); }}, '\u{1F4C1}  File Manager'), hasBridge ? pinBtn('files') : ''));
-  if (hasBridge) d.append(h('div', {class: 'pinrow'}, h('button', {onclick: () => { closeDrawer(); try { Android.openBrowser(''); } catch (e) { toast('Browser needs the new app version.'); } }}, '\u{1F310}  Browser'), pinBtn('browser')));
-  d.append(h('button', {class: 'setlink', style: 'margin-top:0;text-align:left', onclick: () => { closeDrawer(); $('setBtn').onclick(); }}, '\u2699  Settings'));
+  d.append(h('button', {class: 'setlink', style: 'margin-top:auto;text-align:left', onclick: () => { closeDrawer(); $('setBtn').onclick(); }}, '\u2699  Settings'));
 }
 function renderSkillsPage() {
   const b = $('skillsBody'); b.textContent = '';

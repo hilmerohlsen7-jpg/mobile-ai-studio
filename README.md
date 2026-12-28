@@ -10,7 +10,7 @@ An Android app that runs an AI model on the phone itself (llama.cpp), with no in
 - Projects: rename, clear chat, add text/code files, switch skills on or off per project
 - Online models (Gemini, Claude, ChatGPT, Grok) when you add an API key; they show as "(online)" in the model list
 - Duck.ai (DuckDuckGo AI chat) opens in the built-in browser
-- Left panel shortcuts: Downloads, File Manager, Settings
+- Left panel: projects, skills, Home and Settings
 - Camera and file attachments, web search, weather
 - Voice and the wake word "Hey Ajax"
 - Connectors to outside services
@@ -20,7 +20,7 @@ An Android app that runs an AI model on the phone itself (llama.cpp), with no in
 - Uses the app's downloader: pause, resume, save to the Downloads folder
 - Bookmarks and history
 - Follows the app theme and accent colour
-- Add File Manager and Browser to the home screen from the left panel
+- Touch and hold File Manager or Browser on the app home screen to add it to the phone home screen
 - Turn any website into an app on the home screen, with the site icon or your own picture
 - Hide the browser top bar for a full-screen look
 - Fullscreen controller overlay (sends keyboard keys) with movable buttons, size and transparency
