@@ -394,9 +394,11 @@ header #model{display:none}
 <button class="srow" id="openPerms"><span class="si">&#128274;</span><span class="st"><b>Permissions</b><small>Mic, files, notifications</small></span><span class="sc">&#8250;</span></button>
 <button class="srow" data-go="voice"><span class="si">&#127908;</span><span class="st"><b>Voice and dictation</b><small>Speech, wake word, voice match</small></span><span class="sc">&#8250;</span></button>
 <button class="srow" id="openModels"><span class="si">&#128190;</span><span class="st"><b>Models</b><small>Download and choose models</small></span><span class="sc">&#8250;</span></button>
+<button class="srow" data-go="upd"><span class="si">&#128260;</span><span class="st"><b>App updates</b><small>Update automatically when a new version is out</small></span><span class="sc">&#8250;</span></button>
 <button class="srow" data-go="dev"><span class="si">&#128187;</span><span class="st"><b>My devices</b><small>Share the AI across your phones and computers</small></span><span class="sc">&#8250;</span></button>
 <button class="srow" data-go="eng"><span class="si">&#9881;</span><span class="st"><b>Model settings</b><small>Reply length, memory, threads</small></span><span class="sc">&#8250;</span></button>
 </div>
+<div class="pg" id="pg_upd" data-title="App updates" hidden></div>
 <div class="pg" id="pg_dev" data-title="My devices" hidden></div>
 <div class="pg" id="pg_theme" data-title="Theme" hidden>
 <div class="scard"><div class="sct">Color mode</div>
@@ -3922,8 +3924,38 @@ function renderDevices() {
   }}, '+ Add a device'));
   b.append(pc);
 }
+
+/* ---- App updates ---- */
+let updManual = false, updInfo = null;
+function checkUpdate(manual) { if (!hasBridge || !Android.checkUpdate) return; updManual = !!manual; try { Android.checkUpdate(); } catch (e) {} }
+window.__onUpdate = raw => {
+  let r; try { r = JSON.parse(raw); } catch (e) { return; }
+  updInfo = r; S.settings.lastUpdCheck = Date.now(); persist();
+  if ($('pg_upd') && !$('pg_upd').hidden) renderUpdates();
+  if (!r.ok) { if (updManual) toast('Could not check for updates: ' + (r.error || '')); return; }
+  if (r.available) offerUpdate(r); else if (updManual) toast('You have the newest version.');
+};
+window.__onUpdateProgress = p => { const e = $('updBar'); if (e) e.textContent = 'Downloading the update... ' + p + '%'; setStatus && 0; };
+async function offerUpdate(r) {
+  const mb = r.size ? ' (' + Math.round(r.size / 1048576) + ' MB)' : '';
+  const v = await choose('A new version is ready' + mb, [{label: 'Update now', value: 'go'}]);
+  if (v === 'go') { toast('Downloading the update...'); Android.startUpdate(r.url, r.size || 0); }
+}
+function renderUpdates() {
+  const b = $('pg_upd'); b.textContent = '';
+  const c = h('div', {class: 'scard'}, h('div', {class: 'sct'}, 'Updates'));
+  const on = h('input', {type: 'checkbox'}); on.checked = S.settings.autoUpdate !== false;
+  on.onchange = () => { S.settings.autoUpdate = on.checked; persist(); };
+  c.append(h('label', {style: 'display:flex;gap:10px;align-items:center'}, on, 'Look for a new version when the app opens'));
+  const st = updInfo ? (!updInfo.ok ? 'Could not check.' : updInfo.available ? 'A new version is available.' : 'You have the newest version.') : '';
+  c.append(h('div', {class: 'note', id: 'updBar'}, (updInfo && updInfo.ok ? 'Installed build ' + updInfo.local + ', newest ' + updInfo.remote + '. ' : '') + st));
+  c.append(h('button', {class: 'pri', onclick: () => checkUpdate(true)}, 'Check now'));
+  if (updInfo && updInfo.available) c.append(h('button', {onclick: () => offerUpdate(updInfo)}, 'Update now'));
+  c.append(h('div', {class: 'note'}, 'Android always asks you to confirm an update once. The first time, it may ask you to allow this app to install apps.'));
+  b.append(c);
+}
 let setPage = 'home';
-function setGo(p) { setPage = p; if (p === 'skills') renderSkillsPage(); if (p === 'dev') renderDevices(); document.querySelectorAll('#settings .pg').forEach(e => e.hidden = e.id !== 'pg_' + p); $('setTitle').textContent = p === 'home' ? 'Settings' : $('pg_' + p).dataset.title; $('setBody').scrollTop = 0; }
+function setGo(p) { setPage = p; if (p === 'skills') renderSkillsPage(); if (p === 'dev') renderDevices(); if (p === 'upd') renderUpdates(); document.querySelectorAll('#settings .pg').forEach(e => e.hidden = e.id !== 'pg_' + p); $('setTitle').textContent = p === 'home' ? 'Settings' : $('pg_' + p).dataset.title; $('setBody').scrollTop = 0; }
 function setHome() {
   try { accUi(); } catch (e) {}
   const n = (S.settings.userName || '').trim(); $('setName').textContent = n || 'You'; $('setAv').textContent = (n || 'Y')[0].toUpperCase();
@@ -4003,6 +4035,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) persi
   setTimeout(permsFirstRun, 1200);
   if (lcfg().startHome) showLauncher();
   shareLabel();
+  if (S.settings.autoUpdate !== false && Date.now() - (S.settings.lastUpdCheck || 0) > 6 * 3600e3) setTimeout(() => checkUpdate(false), 4000);
 })();
 </script>
 <script>

@@ -2,6 +2,10 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2027-01-07
+- App updates: the app checks the Releases page when it opens (at most every 6 hours) and offers "Update now" when a newer build exists. It downloads the APK and hands it to Android to install; Android asks you to confirm. Settings, App updates has an on/off switch and "Check now".
+- Each build now has its own version number, so updates can be told apart. **Install this build by hand once**; later builds can update themselves.
+
 ## 2027-01-06
 - Share the AI across your devices (phone side, first step): new "This device / All devices" choice next to the model button in the chat box, and Settings, My devices.
 - My devices: switch on "Let other devices use this one", see this phone's address, add other devices by address and test them. With "All devices", the model is split across the devices that answer (llama.cpp RPC over Wi-Fi); if none answer, it runs on this phone.

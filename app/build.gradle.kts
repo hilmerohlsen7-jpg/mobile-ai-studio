@@ -12,8 +12,9 @@ android {
         applicationId = "com.mobileaistudio.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionCode = run
+        versionName = "0.1." + run
 
         ndk {
             abiFilters += listOf("arm64-v8a")

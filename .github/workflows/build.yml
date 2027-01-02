@@ -78,7 +78,7 @@ jobs:
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest MobileAIStudio.apk \
             --title "Mobile AI Studio (latest build)" \
-            --notes "Download MobileAIStudio.apk below and open it on your phone to install."
+            --notes "Download MobileAIStudio.apk below and open it on your phone to install. versioncode=${{ github.run_number }}"
 
       - name: Save the build log so problems can be diagnosed
         if: always()

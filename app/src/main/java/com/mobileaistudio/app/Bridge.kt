@@ -2240,6 +2240,24 @@ class Bridge(private val activity: MainActivity, private val web: WebView) {
         try { cloudConn?.disconnect() } catch (e: Throwable) {}
     }
 
+    // ---- App updates ----
+    @JavascriptInterface
+    fun checkUpdate() { worker.execute { js("__onUpdate", Updater.check(activity).toString()) } }
+
+    @JavascriptInterface
+    fun startUpdate(url: String, size: Long) {
+        if (!url.startsWith("https://github.com/")) return
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !activity.packageManager.canRequestPackageInstalls()) {
+            ui.post { try { activity.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + activity.packageName))) } catch (_: Throwable) {} }
+            js("__onToast", "Allow this app to install updates, then press Update again."); return
+        }
+        Thread {
+            val f = Updater.download(activity, url, size) { p -> js("__onUpdateProgress", p.toString()) }
+            if (f == null) js("__onToast", "The update could not be downloaded.")
+            else try { Updater.install(activity, f) } catch (e: Throwable) { js("__onToast", "Could not start the update: " + (e.message ?: "")) }
+        }.start()
+    }
+
     // ---- Share the AI with other devices on the home network (llama.cpp RPC) ----
     @Volatile private var rpcOn = false
     private val rpcPort = 50052
