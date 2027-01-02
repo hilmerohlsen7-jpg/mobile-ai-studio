@@ -2,10 +2,11 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
-## 2027-01-04
+## 2027-01-06
 - Share the AI across your devices (phone side, first step): new "This device / All devices" choice next to the model button in the chat box, and Settings, My devices.
 - My devices: switch on "Let other devices use this one", see this phone's address, add other devices by address and test them. With "All devices", the model is split across the devices that answer (llama.cpp RPC over Wi-Fi); if none answer, it runs on this phone.
 - Windows PC app and "send the chat to the strongest device" are not done yet.
+
 ## 2027-01-05
 - Home screen: touch and hold the big AI Chat button to add it to the phone home screen. The shortcut opens straight into the chat.
 
