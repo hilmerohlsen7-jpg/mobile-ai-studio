@@ -343,6 +343,7 @@ footer textarea{width:100%;box-sizing:border-box;padding:4px 8px;max-height:140p
 .fbar{display:flex;align-items:center;gap:8px}
 .fgrow{flex:1}
 #modelPill{background:var(--side);border:0;border-radius:20px;padding:9px 14px;color:var(--txt);font-size:.9rem;display:flex;align-items:center;gap:6px;max-width:55%}
+#shareBtn{background:var(--side);border:0;border-radius:20px;padding:9px 12px;color:var(--txt);font-size:.85rem;white-space:nowrap}
 #modelPill #pillTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #modelPill .vi{width:.9rem;height:.9rem;color:var(--mute)}
 footer #micBtn{width:40px;height:40px;padding:0;border-radius:50%;background:var(--side)}
@@ -369,6 +370,7 @@ header #model{display:none}
     <div class="fbar">
       <button class="ib" id="plusBtn" aria-label="Add">&#10133;</button>
       <button id="modelPill" aria-label="Choose the AI model"><span id="pillTxt">Auto</span>&#9660;</button>
+      <button id="shareBtn" aria-label="Where the AI runs" style="display:none"></button>
       <span class="fgrow"></span>
       <button class="ib" id="micBtn" title="Speak your message" aria-label="Speak">&#127908;</button>
       <button id="send" class="pri" aria-label="Send">&#8593;</button>
@@ -392,8 +394,10 @@ header #model{display:none}
 <button class="srow" id="openPerms"><span class="si">&#128274;</span><span class="st"><b>Permissions</b><small>Mic, files, notifications</small></span><span class="sc">&#8250;</span></button>
 <button class="srow" data-go="voice"><span class="si">&#127908;</span><span class="st"><b>Voice and dictation</b><small>Speech, wake word, voice match</small></span><span class="sc">&#8250;</span></button>
 <button class="srow" id="openModels"><span class="si">&#128190;</span><span class="st"><b>Models</b><small>Download and choose models</small></span><span class="sc">&#8250;</span></button>
+<button class="srow" data-go="dev"><span class="si">&#128187;</span><span class="st"><b>My devices</b><small>Share the AI across your phones and computers</small></span><span class="sc">&#8250;</span></button>
 <button class="srow" data-go="eng"><span class="si">&#9881;</span><span class="st"><b>Model settings</b><small>Reply length, memory, threads</small></span><span class="sc">&#8250;</span></button>
 </div>
+<div class="pg" id="pg_dev" data-title="My devices" hidden></div>
 <div class="pg" id="pg_theme" data-title="Theme" hidden>
 <div class="scard"><div class="sct">Color mode</div>
 <div class="modes" id="modes">
@@ -3637,7 +3641,7 @@ function generate(messages) {
     const cm = curModel();
     if (cm && cm.cloud) { Android.cloudChat(JSON.stringify({provider: cm.cloud, key: cloudKey(cm.cloud), model: ((S.settings.cloudModels || {})[cm.cloud] || '').trim() || CLOUD[cm.cloud].model, messages: messages, max_tokens: Math.max(S.settings.num_predict, 2048), temperature: S.settings.temperature})); return; }
     Android.chat(JSON.stringify({model: curModel().id, messages: messages, max_tokens: S.settings.num_predict, n_ctx: (curModel() && curModel().vision) ? Math.max(4096, effCtx()) : effCtx(),
-      threads: S.settings.num_thread || autoThreads(), temperature: S.settings.temperature}));
+      threads: S.settings.num_thread || autoThreads(), temperature: S.settings.temperature, share: S.settings.shareMode === 'all', peers: S.settings.peers || []}));
   });
 }
 async function send() {
@@ -3882,8 +3886,44 @@ function renderLauncher() {
     root.append(ed);
   }
 }
+
+/* ---- Share the AI across devices ---- */
+function shareLabel() { const b = $('shareBtn'); if (!b) return; b.style.display = hasBridge ? '' : 'none'; b.textContent = (S.settings.shareMode === 'all' ? '\u{1F4BB} All devices' : '\u{1F4F1} This device'); }
+$('shareBtn').onclick = async () => {
+  const v = await choose('Run the AI on', [{label: '\u{1F4F1} This device only', value: 'me'}, {label: '\u{1F4BB} All my devices (share the load)', value: 'all'}]);
+  if (!v) return;
+  S.settings.shareMode = v; persist(); shareLabel();
+  if (v === 'all' && !(S.settings.peers || []).length) toast('Add your other devices in Settings, My devices.');
+};
+function rpcInfoNow() { try { return JSON.parse(Android.rpcInfo()); } catch (e) { return {supported: false}; } }
+function renderDevices() {
+  const b = $('pg_dev'); b.textContent = '';
+  const info = hasBridge ? rpcInfoNow() : {supported: false};
+  b.append(h('div', {class: 'note'}, 'Split one AI model across your devices on the same Wi-Fi. Every device needs this app (or the PC app) with "Let other devices use this one" switched on. Only do this on your own home network: there is no password.'));
+  const wrap = h('div', {class: 'scard'}, h('div', {class: 'sct'}, 'This device'));
+  if (!info.supported) wrap.append(h('div', {class: 'note'}, 'This version of the app cannot share the AI.'));
+  else {
+    const on = h('input', {type: 'checkbox'}); on.checked = !!info.on;
+    on.onchange = () => { const r = JSON.parse(Android.rpcWorker(on.checked)); if (on.checked && !r.on) toast('Could not start sharing.'); renderDevices(); };
+    wrap.append(h('label', {style: 'display:flex;gap:10px;align-items:center'}, on, 'Let other devices use this one (stays on until the app is closed)'));
+    wrap.append(h('div', {class: 'note'}, info.on ? 'Tell the other devices: ' + (info.ip || '(connect to Wi-Fi)') + '  port ' + info.port : 'Switch it on to see this device\'s address.'));
+  }
+  b.append(wrap);
+  const peers = S.settings.peers = S.settings.peers || [];
+  const pc = h('div', {class: 'scard'}, h('div', {class: 'sct'}, 'Other devices'));
+  if (!peers.length) pc.append(h('div', {class: 'note'}, 'None yet. On the other device, switch sharing on, then add its address here.'));
+  peers.forEach((p, i) => pc.append(h('div', {class: 'srow2'}, h('span', null, (p.name || p.host) + '  \u00B7  ' + p.host + ':' + p.port),
+    h('button', {onclick: async () => { let ok = false; try { ok = Android.peerPing(p.host, p.port); } catch (e) {} toast(ok ? 'Reached ' + (p.name || p.host) : 'No answer from ' + (p.name || p.host)); }}, 'Test'),
+    h('button', {onclick: () => { peers.splice(i, 1); persist(); renderDevices(); }}, '\u2715'))));
+  pc.append(h('button', {class: 'pri', onclick: async () => {
+    const host = await askText('Address of the other device (for example 192.168.1.20)', ''); if (!host || !host.trim()) return;
+    const name = await askText('A name for it (for example Laptop)', ''); 
+    peers.push({name: (name || '').trim(), host: host.trim(), port: 50052}); persist(); renderDevices();
+  }}, '+ Add a device'));
+  b.append(pc);
+}
 let setPage = 'home';
-function setGo(p) { setPage = p; if (p === 'skills') renderSkillsPage(); document.querySelectorAll('#settings .pg').forEach(e => e.hidden = e.id !== 'pg_' + p); $('setTitle').textContent = p === 'home' ? 'Settings' : $('pg_' + p).dataset.title; $('setBody').scrollTop = 0; }
+function setGo(p) { setPage = p; if (p === 'skills') renderSkillsPage(); if (p === 'dev') renderDevices(); document.querySelectorAll('#settings .pg').forEach(e => e.hidden = e.id !== 'pg_' + p); $('setTitle').textContent = p === 'home' ? 'Settings' : $('pg_' + p).dataset.title; $('setBody').scrollTop = 0; }
 function setHome() {
   try { accUi(); } catch (e) {}
   const n = (S.settings.userName || '').trim(); $('setName').textContent = n || 'You'; $('setAv').textContent = (n || 'Y')[0].toUpperCase();
@@ -3962,6 +4002,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) persi
   setTimeout(() => { try { if (hasBridge && Android.takeShare) window.__onShare(); } catch (e) {} }, 300);
   setTimeout(permsFirstRun, 1200);
   if (lcfg().startHome) showLauncher();
+  shareLabel();
 })();
 </script>
 <script>

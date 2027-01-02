@@ -2,6 +2,11 @@
 // Text crosses the JNI boundary as raw UTF-8 byte arrays (never NewStringUTF),
 // so emoji and other 4-byte characters are safe.
 #include <jni.h>
+#include <thread>
+#include <map>
+#include <sstream>
+#include <vector>
+#include <string>
 
 #include <algorithm>
 #include <cstdint>
@@ -210,10 +215,57 @@ JNIEXPORT jstring JNICALL Java_com_mobileaistudio_app_Native_systemInfo(JNIEnv *
     return env->NewStringUTF(llama_print_system_info());
 }
 
-JNIEXPORT jlong JNICALL Java_com_mobileaistudio_app_Native_loadModel(JNIEnv *env, jobject, jstring jpath, jint n_ctx, jint n_threads) {
+static std::map<std::string, ggml_backend_reg_t> g_rpc_regs;
+
+JNIEXPORT jboolean JNICALL Java_com_mobileaistudio_app_Native_rpcSupported(JNIEnv *, jobject) {
+    return ggml_backend_reg_by_name("RPC") != nullptr;
+}
+
+/** Lets other devices on the home network use this phone's CPU for their AI. Runs until the app closes. */
+JNIEXPORT jboolean JNICALL Java_com_mobileaistudio_app_Native_rpcServe(JNIEnv *env, jobject, jint port, jstring jcache, jint threads) {
+    ggml_backend_reg_t reg = ggml_backend_reg_by_name("RPC");
+    ggml_backend_dev_t cpu = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU);
+    if (!reg || !cpu) return JNI_FALSE;
+    typedef void (*start_fn_t)(const char *, const char *, size_t, size_t, ggml_backend_dev_t *);
+    start_fn_t fn = (start_fn_t) ggml_backend_reg_get_proc_address(reg, "ggml_backend_rpc_start_server");
+    if (!fn) return JNI_FALSE;
+    const char *c = env->GetStringUTFChars(jcache, nullptr);
+    std::string cache = c ? c : "";
+    env->ReleaseStringUTFChars(jcache, c);
+    std::string ep = "0.0.0.0:" + std::to_string(port);
+    std::thread([fn, ep, cache, threads, cpu]() {
+        ggml_backend_dev_t devs[1] = {cpu};
+        fn(ep.c_str(), cache.empty() ? nullptr : cache.c_str(), (size_t) threads, 1, devs);
+    }).detach();
+    return JNI_TRUE;
+}
+
+JNIEXPORT jlong JNICALL Java_com_mobileaistudio_app_Native_loadModel(JNIEnv *env, jobject, jstring jpath, jint n_ctx, jint n_threads, jstring jservers) {
     const char *path = env->GetStringUTFChars(jpath, nullptr);
+    const char *sv = env->GetStringUTFChars(jservers, nullptr);
+    std::string servers = sv ? sv : "";
+    env->ReleaseStringUTFChars(jservers, sv);
     llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = 0;
+    // Only the devices we name are used: nothing (this phone only) or the other devices on the network.
+    std::vector<ggml_backend_dev_t> devs;
+    if (!servers.empty()) {
+        ggml_backend_reg_t rpc = ggml_backend_reg_by_name("RPC");
+        typedef ggml_backend_reg_t (*add_fn_t)(const char *);
+        add_fn_t add = rpc ? (add_fn_t) ggml_backend_reg_get_proc_address(rpc, "ggml_backend_rpc_add_server") : nullptr;
+        if (add) {
+            std::stringstream ss(servers); std::string ep;
+            while (std::getline(ss, ep, ',')) {
+                if (ep.empty()) continue;
+                if (!g_rpc_regs.count(ep)) { ggml_backend_reg_t r = add(ep.c_str()); if (r) { ggml_backend_register(r); g_rpc_regs[ep] = r; } }
+                auto it = g_rpc_regs.find(ep);
+                if (it != g_rpc_regs.end()) for (size_t i = 0; i < ggml_backend_reg_dev_count(it->second); i++) devs.push_back(ggml_backend_reg_dev_get(it->second, i));
+            }
+        }
+        if (!devs.empty()) mp.n_gpu_layers = 999;
+    }
+    devs.push_back(nullptr);
+    mp.devices = devs.data();
     mp.load_mode = LLAMA_LOAD_MODE_MMAP;  // map the file instead of copying it: saves RAM on small phones
     llama_model *model = llama_model_load_from_file(path, mp);
     env->ReleaseStringUTFChars(jpath, path);

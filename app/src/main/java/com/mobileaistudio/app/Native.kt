@@ -33,7 +33,13 @@ object Native {
     external fun systemInfo(): String
 
     /** Returns a handle, or 0 if the model could not be loaded. */
-    external fun loadModel(path: String, nCtx: Int, nThreads: Int): Long
+    external fun loadModel(path: String, nCtx: Int, nThreads: Int, servers: String): Long
+
+    /** True if this build can share the AI with other devices. */
+    external fun rpcSupported(): Boolean
+
+    /** Lets other devices on the home network borrow this phone's CPU (until the app closes). */
+    external fun rpcServe(port: Int, cacheDir: String, threads: Int): Boolean
 
     external fun freeModel(handle: Long)
 

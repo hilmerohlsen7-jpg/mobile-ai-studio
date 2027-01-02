@@ -2240,6 +2240,36 @@ class Bridge(private val activity: MainActivity, private val web: WebView) {
         try { cloudConn?.disconnect() } catch (e: Throwable) {}
     }
 
+    // ---- Share the AI with other devices on the home network (llama.cpp RPC) ----
+    @Volatile private var rpcOn = false
+    private val rpcPort = 50052
+
+    private fun myIp(): String = try {
+        java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces()).filter { it.isUp && !it.isLoopback }
+            .flatMap { java.util.Collections.list(it.inetAddresses) }.filterIsInstance<java.net.Inet4Address>()
+            .firstOrNull { it.isSiteLocalAddress }?.hostAddress ?: ""
+    } catch (e: Throwable) { "" }
+
+    @JavascriptInterface
+    fun rpcInfo(): String {
+        val ok = Native.ensureLoaded(activity.applicationInfo.nativeLibraryDir) && (try { Native.rpcSupported() } catch (e: Throwable) { false })
+        return JSONObject().put("supported", ok).put("on", rpcOn).put("port", rpcPort).put("ip", myIp()).toString()
+    }
+
+    /** Turns "let other devices use this phone" on. It stays on until the app is closed. */
+    @JavascriptInterface
+    fun rpcWorker(on: Boolean): String {
+        if (on && !rpcOn) {
+            if (Native.ensureLoaded(activity.applicationInfo.nativeLibraryDir) && (try { Native.rpcServe(rpcPort, File(activity.cacheDir, "rpc").apply { mkdirs() }.path, 2) } catch (e: Throwable) { false })) rpcOn = true
+        }
+        return rpcInfo()
+    }
+
+    @JavascriptInterface
+    fun peerPing(host: String, port: Int): Boolean = try {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(host.trim(), port), 1500) }; true
+    } catch (e: Throwable) { false }
+
     private fun runChat(req: JSONObject) {
         if (!Native.ensureLoaded(activity.applicationInfo.nativeLibraryDir)) {
             chatError("The AI engine could not start on this phone. It needs a 64-bit ARM phone.")
@@ -2256,7 +2286,19 @@ class Bridge(private val activity: MainActivity, private val web: WebView) {
         var maxTok = req.optInt("max_tokens", 512).coerceIn(16, 2048)
         val temp = req.optDouble("temperature", 0.7).toFloat()
 
-        val key = "$id|$nCtx|$threads"
+        var servers = ""
+        if (req.optBoolean("share", false)) {
+            val pa = req.optJSONArray("peers")
+            val ok = ArrayList<String>()
+            if (pa != null) for (i in 0 until pa.length()) {
+                val p = pa.optJSONObject(i) ?: continue
+                val host = p.optString("host").trim(); val port = p.optInt("port", 50052)
+                if (host.matches(Regex("[A-Za-z0-9._-]{1,80}")) && peerPing(host, port)) ok.add("$host:$port")
+            }
+            if (ok.isEmpty() && Native.rpcSupported()) js("__onToast", "No other device answered, using this device only.")
+            else servers = ok.joinToString(",")
+        }
+        val key = "$id|$nCtx|$threads|$servers"
         if (handle == 0L || key != loadedKey) {
             js("__onStatus", "Loading the model...")
             if (handle != 0L) {
@@ -2264,7 +2306,7 @@ class Bridge(private val activity: MainActivity, private val web: WebView) {
                 handle = 0L
                 loadedKey = ""
             }
-            handle = Native.loadModel(file.absolutePath, nCtx, threads)
+            handle = Native.loadModel(file.absolutePath, nCtx, threads, servers)
             if (handle == 0L) {
                 chatError("Could not load the model. If this keeps happening, delete it in Models and download it again.")
                 return
