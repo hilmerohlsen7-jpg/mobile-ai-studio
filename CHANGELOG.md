@@ -2,6 +2,9 @@
 
 Newest first. Every entry is one build pushed to `main`.
 
+## 2027-01-08
+- Browser, Extensions: each installed extension now has a gear button that opens its settings page in a tab (a message shows if the extension has none).
+
 ## 2027-01-07
 - App updates: the app checks the Releases page when it opens (at most every 6 hours) and offers "Update now" when a newer build exists. It downloads the APK and hands it to Android to install; Android asks you to confirm. Settings, App updates has an on/off switch and "Check now".
 - Each build now has its own version number, so updates can be told apart. **Install this build by hand once**; later builds can update themselves.

@@ -743,6 +743,11 @@ class FxPages(private val a: BrowserActivity, private val fx: Fx) {
                                 res.accept({ _ -> a.runOnUiThread { loadInstalled() } }, { _ -> })
                             }
                             r.addView(sw)
+                            r.addView(fx.icon(R.drawable.bt_gear, th.mute, 44) {
+                                val opt = e.metaData.optionsPageUrl
+                                if (opt.isNullOrBlank()) fx.toast("This extension has no settings page.")
+                                else { a.popPage(); a.newTab(opt) }
+                            })
                             r.addView(fx.icon(R.drawable.bt_trash, th.mute, 44) {
                                 a.bd().setTitle("Remove " + (e.metaData.name ?: e.id) + "?").setPositiveButton("Remove") { _, _ ->
                                     a.rt.webExtensionController.uninstall(e).accept({ _ -> a.runOnUiThread { loadInstalled() } }, { _ -> })

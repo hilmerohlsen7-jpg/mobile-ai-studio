@@ -1493,6 +1493,11 @@ window.dispatchEvent(new Event('resize'))})();void 0"""
                         val r = if (on) rt.webExtensionController.disable(e, WebExtensionController.EnableSource.USER) else rt.webExtensionController.enable(e, WebExtensionController.EnableSource.USER)
                         r.accept({ runOnUiThread { dlg.dismiss(); showAddons() } }, { _ -> })
                     })
+                    row.addView(btn("Settings") {
+                        val opt = e.metaData.optionsPageUrl
+                        if (opt.isNullOrBlank()) Toast.makeText(this, "This extension has no settings page.", Toast.LENGTH_LONG).show()
+                        else { dlg.dismiss(); newTab(opt) }
+                    })
                     row.addView(btn("Remove") {
                         bd().setTitle("Remove " + (e.metaData.name ?: e.id) + "?").setPositiveButton("Remove") { _, _ ->
                             rt.webExtensionController.uninstall(e).accept({ runOnUiThread { dlg.dismiss(); showAddons() } }, { _ -> })
